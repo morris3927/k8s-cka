@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CKA Roadmap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* Layout: one calm column; a weekly timeline of collapsible cards, mono codes like kubectl output. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --ink: #172033;
+  --muted: #5b6577;
+  --line: #e2e6ed;
+  --accent: #2e5fd8;
+  --accent-soft: #e8eefc;
+  --doing: #b26b00;
+  --doing-soft: #fdf3e1;
+  --done: #1d7f55;
+  --done-soft: #e3f4ec;
+  --review: #b4372f;
+  --review-soft: #fbe9e7;
+  --font-display: "IBM Plex Sans", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151c; --surface: #171c25; --ink: #e6e9ef; --muted: #9aa3b2; --line: #2a313d;
+    --accent: #7c9cf0; --accent-soft: #1d2740;
+    --doing: #e0a542; --doing-soft: #33280f; --done: #4fc08d; --done-soft: #12301f;
+    --review: #ef8178; --review-soft: #3a1a17;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151c; --surface: #171c25; --ink: #e6e9ef; --muted: #9aa3b2; --line: #2a313d;
+  --accent: #7c9cf0; --accent-soft: #1d2740;
+  --doing: #e0a542; --doing-soft: #33280f; --done: #4fc08d; --done-soft: #12301f;
+  --review: #ef8178; --review-soft: #3a1a17;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.65;
+}
+.wrap {
+  max-width: 860px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 64px;
+  display: flex; flex-direction: column; gap: 40px;
+}
+.mono { font-family: var(--font-mono); }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+p { margin: 0; }
+b { font-weight: 600; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* Header */
+.top { display: flex; flex-direction: column; gap: 24px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.title-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; }
+.title-row h1 { font-size: clamp(30px, 6vw, 40px); font-weight: 600; letter-spacing: -.01em; line-height: 1.15; }
+.title-row .sub { color: var(--muted); margin-top: 6px; }
+.sub-small { font-size: 13px; color: var(--muted); }
+.rhythm { background: var(--accent-soft); border-radius: 10px; padding: 12px 16px; font-size: 14px; display: flex; flex-direction: column; gap: 2px; }
+.rhythm strong { color: var(--accent); font-weight: 600; }
+code { font-family: var(--font-mono); font-size: .9em; white-space: nowrap; background: var(--accent-soft); padding: 0 4px; border-radius: 4px; }
+.count { text-align: right; }
+.count strong { display: block; font-family: var(--font-display); font-size: 34px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.count span { font-size: 13px; color: var(--muted); }
+
+.overall { display: flex; flex-direction: column; gap: 8px; }
+.overall-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; display: flex; }
+.bar i { display: block; height: 100%; }
+.bar .d { background: var(--done); }
+.bar .p { background: var(--doing); }
+.bar .r { background: var(--review); }
+
+.domains { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.domain { font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 10px; background: var(--surface); }
+.domain b { font-family: var(--font-mono); font-weight: 500; margin-left: 6px; }
+.domains-label { font-size: 13px; color: var(--muted); }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 16px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: inline-block; }
+.dot.doing { background: var(--doing); } .dot.done { background: var(--done); } .dot.review { background: var(--review); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 8px;
+  padding: 6px 12px; font-size: 13px; cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Phases */
+.phase { display: flex; flex-direction: column; gap: 14px; }
+.phase-head { display: flex; flex-direction: column; gap: 6px; }
+.phase-head .eyebrow { color: var(--accent); }
+.phase-head h2 { font-size: 21px; font-weight: 600; }
+.phase-head p { color: var(--muted); font-size: 14px; max-width: 65ch; }
+.weeks { display: flex; flex-direction: column; gap: 10px; }
+
+/* Week card */
+details.week { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+details.week.current { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+details.week > summary {
+  list-style: none; cursor: pointer; padding: 14px 18px;
+  display: grid; grid-template-columns: auto 1fr auto; gap: 4px 16px; align-items: center;
+}
+details.week > summary::-webkit-details-marker { display: none; }
+.wk-code { font-family: var(--font-mono); font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; align-self: start; margin-top: 3px; }
+.wk-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wk-date { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pill-now { font-family: var(--font-body); font-size: 12px; background: var(--accent); color: var(--surface); padding: 0 8px; border-radius: 99px; }
+.wk-title { font-size: 16.5px; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.chip { font-size: 13px; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 1px 8px; }
+.wk-prog { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wk-prog .bar { width: 72px; height: 5px; }
+.chev { transition: transform .2s; color: var(--muted); }
+details.week[open] .chev { transform: rotate(180deg); }
+.wk-body { border-top: 1px solid var(--line); padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
+.wk-expl { color: var(--muted); font-size: 14px; max-width: 65ch; }
+
+/* Topic */
+.topics { display: flex; flex-direction: column; gap: 10px; }
+.topic { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.topic[data-state="done"] { background: var(--done-soft); border-color: transparent; }
+.topic[data-state="doing"] { background: var(--doing-soft); border-color: transparent; }
+.topic[data-state="review"] { background: var(--review-soft); border-color: transparent; }
+.topic-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 16px; }
+.topic-text { min-width: 0; flex: 1 1 260px; }
+.topic-key { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+.topic-title { font-weight: 600; font-size: 15px; }
+.topic-desc { color: var(--muted); font-size: 13.5px; }
+.state { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; align-self: flex-start; background: var(--surface); }
+.state input { position: absolute; opacity: 0; pointer-events: none; }
+.state label { font-size: 12.5px; padding: 4px 10px; cursor: pointer; color: var(--muted); border-left: 1px solid var(--line); white-space: nowrap; }
+.state label:first-of-type { border-left: 0; }
+.state input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+.state input:checked + label { font-weight: 600; }
+.state input[value="todo"]:checked + label { background: var(--muted); color: var(--surface); }
+.state input[value="doing"]:checked + label { background: var(--doing); color: var(--surface); }
+.state input[value="done"]:checked + label { background: var(--done); color: var(--surface); }
+.state input[value="review"]:checked + label { background: var(--review); color: var(--surface); }
+details.points > summary { cursor: pointer; font-size: 13px; color: var(--accent); width: fit-content; }
+details.points ul { margin: 10px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+details.points li { max-width: 65ch; }
+.points-foot { margin-top: 14px; }
+.copy { font-size: 12.5px; padding: 3px 10px; }
+
+.foot { color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 16px; display: flex; flex-direction: column; gap: 4px; }
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); font-size: 13px; padding: 8px 14px; border-radius: 8px; }
+
+@media (max-width: 520px) {
+  details.week > summary { grid-template-columns: 1fr auto; }
+  .wk-code { display: none; }
+  .count { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="title-row">
+      <div>
+        <p class="eyebrow">Certified Kubernetes Administrator</p>
+        <h1>CKA Roadmap</h1>
+        <p class="sub"><b>考試：2027-02-16（二）10:00</b>（台灣時間）</p>
+        <p class="sub-small">2026-12-01 開始 · 資格與重考 2/24 到期</p>
+      </div>
+      <div class="count"><strong id="days">—</strong><span>天後考試</span></div>
+    </div>
+    <div class="rhythm">
+      <p><strong>每週節奏</strong>　看 Udemy（Mumshad）一章 → 做 KodeKloud lab → 讀中文文章複習</p>
+      <p>lab 沒做完不要標「完成」；模考錯的題目標「要複習」。</p>
+    </div>
+    <div class="overall">
+      <div class="overall-head"><span id="overall-text">—</span><span id="overall-pct">—</span></div>
+      <div class="bar" id="overall-bar"></div>
+    </div>
+    <div>
+      <p class="domains-label">考試各領域配分（2025-02 改版考綱）</p>
+      <div class="domains" id="domains"></div>
+    </div>
+    <div class="toolbar">
+      <div class="legend">
+        <span><i class="dot"></i>待辦</span>
+        <span><i class="dot doing"></i>進行中</span>
+        <span><i class="dot done"></i>完成</span>
+        <span><i class="dot review"></i>要複習</span>
+      </div>
+      <div class="tools">
+        <button class="btn" type="button" id="open-all">全部展開</button>
+        <button class="btn" type="button" id="close-all">全部收合</button>
+        <button class="btn" type="button" id="export">複製進度</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="phases"></main>
+
+  <footer class="foot">
+    <p>進度存在這個瀏覽器裡。換裝置或要給 Claude 看時，按「複製進度」貼過去。</p>
+  </footer>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script id="data" type="application/json">[{"name": "基礎：物件、排程與應用程式", "explanation": "<p>前三週把 K8s 的<b>核心物件<\/b>和<b>排程規則<\/b>學起來，所有之後的章節都建立在這上面。順序是先認識 Pod、Deployment、Service 這些積木，再學 scheduler 怎麼決定 Pod 放哪，最後學應用程式怎麼更新、設定和擴展。你有 Docker 底子，這段可以走得比較快，但 <b>kubectl 指令要練到不用想<\/b>，考試很吃速度。<\/p>", "themes": [{"key": "w1", "title": "第 1 週（12/1～12/6）Core Concepts 與環境", "explanation": "<p>學會 K8s 的<b>架構<\/b>和最基本的物件，並在 Mac 上有一個自己的叢集。做完這週，你能用 kubectl 建立、查看、刪除 Pod、Deployment 和 Service。<\/p>", "topics": [{"key": "w1.admin", "title": "考試行政確認", "desc": "確定考試真的排好、附送的東西都還在。", "points": ["PSI 的 Manage 頁確認日期時間是 2/16 10:00，時區是台灣（UTC+8）", "LF My Portal 確認重考 1 次、<b>killer.sh 2 次<\/b>都還沒用掉，資格 2/24 到期", "確認信、證書和 Credly 徽章會寄到 LF 帳號的 email，確認收得到"]}, {"key": "w1.env", "title": "本機練習環境", "desc": "在 Mac 上裝好 kind，隨時能開一個叢集來玩。", "points": ["安裝 <b>kind<\/b> 與 kubectl，用 kind create cluster 建出第一個叢集，因為 lab 以外也要有自己能亂玩的地方", "kubeconfig 和 context 是什麼：kubectl 怎麼知道要連哪個叢集，考試每題都要切 context", "設定 <code>alias k=kubectl<\/code> 和 shell 自動補全，從第一天就養成習慣"]}, {"key": "w1.arch", "title": "叢集架構", "desc": "control plane 和 worker node 上各自跑了什麼。", "points": ["<b>kube-apiserver<\/b>：所有操作的唯一入口，為什麼其他元件都只跟它講話", "<b>etcd<\/b>：叢集狀態存在哪裡，為什麼它壞了整個叢集就失憶", "<b>kube-scheduler<\/b> 和 <b>kube-controller-manager<\/b>：誰決定 Pod 放哪、誰負責讓實際狀態追上期望狀態", "<b>kubelet<\/b>、kube-proxy、container runtime（containerd）：worker node 上真正把容器跑起來的元件", "從 kubectl apply 到容器跑起來，請求依序經過哪些元件"]}, {"key": "w1.objects", "title": "核心物件", "desc": "Pod、ReplicaSet、Deployment、Service、Namespace。", "points": ["<b>Pod<\/b>：K8s 最小的部署單位，為什麼不直接管容器", "ReplicaSet 與 <b>Deployment<\/b>：維持副本數、做滾動更新，為什麼實務上幾乎只用 Deployment", "<b>Service<\/b> 三種類型 ClusterIP、NodePort、LoadBalancer：Pod IP 會變，Service 提供穩定的入口", "Namespace：在同一個叢集裡隔開資源，考試題目常指定 namespace", "指令式（kubectl run、create、expose）和宣告式（YAML + apply）的差別，以及用 <code>--dry-run=client -o yaml<\/code> 產生 YAML 再改"]}, {"key": "w1.read", "title": "本週中文複習", "desc": "用中文文章把這週的概念再過一次。", "points": ["michael_chen《入門 Kubernetes 到考取 CKA 證照》GitHub 版中講 Pod、Deployment、Service 的篇章", "可選：《不囉唆圖解 Kubernetes》前幾天，用圖建立整體印象"]}]}, {"key": "w2", "title": "第 2 週（12/7～12/13）Scheduling 與 Logging & Monitoring", "explanation": "<p>學會控制 <b>Pod 被排到哪個 node<\/b>，以及怎麼看資源用量和 log。這是 Workloads & Scheduling（15%）的主體，也是之後排錯的基本功。<\/p>", "topics": [{"key": "w2.sched", "title": "排程控制", "desc": "用各種規則影響 scheduler 的決定。", "points": ["手動排程（nodeName）：scheduler 不在時 Pod 會怎樣", "labels 與 selectors：K8s 裡所有東西互相找到對方的方式", "<b>taints 與 tolerations<\/b>：node 拒絕 Pod；nodeSelector 與 <b>node affinity<\/b>：Pod 選擇 node，兩者方向相反", "resource requests 與 limits：影響排程、也影響 Pod 會不會被 OOMKill", "LimitRange 與 ResourceQuota：替 namespace 設預設值和上限"]}, {"key": "w2.special", "title": "特殊工作負載", "desc": "不走一般 Deployment 的幾種 Pod。", "points": ["<b>DaemonSet<\/b>：每個 node 跑一份，用在 log 收集、網路外掛", "<b>Static Pod<\/b>：kubelet 直接從 /etc/kubernetes/manifests 讀，control plane 元件就是這樣跑的", "PriorityClass 與搶占：資源不夠時誰先被犧牲", "多個 scheduler、scheduler profile：知道存在即可"]}, {"key": "w2.monitor", "title": "監控與 log", "desc": "看資源用量和容器輸出。", "points": ["metrics-server 與 <b>kubectl top<\/b> node、pod：考題常問哪個 Pod 最吃 CPU", "<b>kubectl logs<\/b>（含 -f、-c、--previous）：容器掛掉後看上一次的 log"]}, {"key": "w2.read", "title": "本週中文複習", "desc": "排程主題的中文補充。", "points": ["Gloria Chen《從零到 CKA》排程系列：affinity、taint、topologySpreadConstraints、PriorityClass"]}]}, {"key": "w3", "title": "第 3 週（12/14～12/20）Application Lifecycle Management", "explanation": "<p>學會應用程式的<b>更新、設定與擴展<\/b>：滾動更新與回滾、ConfigMap 和 Secret、自動擴展。做完這週，你能把一個真實的應用部署上去並安全地改版。<\/p>", "topics": [{"key": "w3.rollout", "title": "滾動更新與回滾", "desc": "改 image 版本、出問題時退回。", "points": ["<b>RollingUpdate<\/b> 與 Recreate 兩種策略，maxSurge、maxUnavailable 的意思", "kubectl rollout status、history、<b>undo<\/b>：考試常見的改版題"]}, {"key": "w3.config", "title": "設定與機密", "desc": "把設定從 image 裡拿出來。", "points": ["command 與 args 對應 Dockerfile 的 ENTRYPOINT 與 CMD", "<b>ConfigMap<\/b> 與 <b>Secret<\/b>：用環境變數或 volume 掛進 Pod，為什麼 Secret 只是 base64 不是加密", "multi-container Pod、<b>init container<\/b>、sidecar：一個 Pod 裡多個容器怎麼分工"]}, {"key": "w3.scale", "title": "自動擴展", "desc": "依負載調整副本數或資源。", "points": ["<b>HPA<\/b>（Horizontal Pod Autoscaler）：依 CPU 自動加減副本，需要 metrics-server", "VPA 的概念：調整單一 Pod 的 requests，跟 HPA 的差別"]}, {"key": "w3.project", "title": "可選：搬自己的維運平台", "desc": "把 FastAPI + Vue + PostgreSQL 改寫成 K8s manifest。", "points": ["每個服務一個 Deployment + Service，PostgreSQL 用 PVC 存資料", "從 CrashLoopBackOff、ImagePullBackOff、Pending 練習用 describe 和 events 找原因", "時間不夠就先跳過，lab 優先"]}]}]}, {"name": "叢集維運與安全", "explanation": "<p>這兩週從「使用叢集」轉到「<b>管理叢集<\/b>」，對應考綱最重的 Cluster Architecture（25%）。先學升級和 <b>etcd 備份還原<\/b>這類一定會考的維運操作，再學憑證、RBAC、NetworkPolicy 等<b>安全<\/b>機制，這些也是之後排錯時最常卡住的地方。<\/p>", "themes": [{"key": "w4", "title": "第 4 週（12/21～12/27）Cluster Maintenance", "explanation": "<p>學會<b>叢集升級<\/b>和 <b>etcd 備份還原<\/b>，這兩題幾乎每次都考，而且步驟固定，練熟就是送分題。<\/p>", "topics": [{"key": "w4.node", "title": "節點維護", "desc": "安全地把 node 拿去維修。", "points": ["<b>drain<\/b>、cordon、uncordon：把 Pod 趕走、停止排程、恢復排程", "Pod eviction 與 pod-eviction-timeout：node 掛掉後 Pod 多久會被移走"]}, {"key": "w4.upgrade", "title": "kubeadm 升級", "desc": "一次升一個小版本，先 control plane 再 worker。", "points": ["K8s 版本號規則與元件可相差的版本範圍（version skew）", "<b>kubeadm upgrade plan / apply<\/b>，再升 kubelet 與 kubectl，最後重啟 kubelet", "升級順序：control plane → 逐台 worker，每台都要先 drain"]}, {"key": "w4.etcd", "title": "etcd 備份與還原", "desc": "叢集狀態的存檔與讀檔。", "points": ["<b>etcdctl snapshot save<\/b>：要帶 endpoints、cacert、cert、key，憑證路徑從 etcd 的 static pod manifest 找", "<b>snapshot restore<\/b> 到新的 data-dir，再改 etcd manifest 指過去", "為什麼備份 etcd 就等於備份整個叢集設定"]}, {"key": "w4.read", "title": "本週中文複習", "desc": "維運主題的中文補充。", "points": ["Gloria Chen 的 etcd 篇與 kubeadm v1.34 → v1.35 升級篇"]}]}, {"key": "w5", "title": "第 5 週（12/28～1/3）Security", "explanation": "<p>學會 K8s 怎麼判斷「<b>你是誰、能做什麼<\/b>」，以及 Pod 之間誰能連誰。做完這週，你能建立 RBAC 權限和 NetworkPolicy，並看懂憑證相關的錯誤。<\/p>", "topics": [{"key": "w5.tls", "title": "憑證與 kubeconfig", "desc": "叢集元件之間怎麼互相認證。", "points": ["K8s 裡的 <b>TLS 憑證<\/b>：哪些元件各有一張、CA 在哪", "用 openssl 查看憑證內容和到期日，排錯時常用", "CertificateSigningRequest（CSR）API：替新使用者簽憑證", "<b>kubeconfig<\/b> 的 clusters、users、contexts 三段結構"]}, {"key": "w5.rbac", "title": "RBAC 授權", "desc": "誰可以對哪些資源做什麼。", "points": ["<b>Role / RoleBinding<\/b>（namespace 範圍）與 <b>ClusterRole / ClusterRoleBinding<\/b>（整個叢集）", "<b>ServiceAccount<\/b>：Pod 用來呼叫 API 的身分", "kubectl auth can-i：驗證權限有沒有設對"]}, {"key": "w5.netpol", "title": "Pod 安全與網路隔離", "desc": "限制容器的權限和連線。", "points": ["securityContext：runAsUser、capabilities", "<b>NetworkPolicy<\/b>：ingress、egress 規則，預設全通，一旦選中 Pod 就變成白名單", "image 安全與私有 registry 的 imagePullSecrets"]}, {"key": "w5.read", "title": "本週中文複習", "desc": "安全主題的中文補充。", "points": ["Gloria Chen 的 RBAC 篇與 NetworkPolicy 篇"]}]}]}, {"name": "儲存、網路與自建叢集", "explanation": "<p>這兩週處理資料和連線：<b>Storage<\/b>（10%）和 <b>Services & Networking<\/b>（20%）。網路是很多人覺得最抽象的部分，所以分兩週。最後用 <b>kubeadm 自己從零架一個叢集<\/b>，把前面學的架構、憑證、網路全部串起來。<\/p>", "themes": [{"key": "w6", "title": "第 6 週（1/4～1/10）Storage 與 Networking 前半", "explanation": "<p>學會讓資料<b>比 Pod 活得久<\/b>，以及叢集網路的底層：CNI 和 DNS。<\/p>", "topics": [{"key": "w6.storage", "title": "持久化儲存", "desc": "Pod 刪掉資料還在。", "points": ["volume 與 hostPath、emptyDir", "<b>PersistentVolume<\/b>、<b>PersistentVolumeClaim<\/b> 與兩者的綁定條件（容量、accessModes、storageClassName）", "<b>StorageClass<\/b> 與動態佈建；reclaimPolicy Retain、Delete 的差別", "CSI：儲存外掛的標準介面，為什麼 K8s 不自己實作每種儲存"]}, {"key": "w6.net", "title": "叢集網路基礎", "desc": "Pod 之間怎麼通、名字怎麼解析。", "points": ["Linux 網路複習：network namespace、bridge、veth、路由", "<b>CNI<\/b>：Pod 網路外掛的標準介面，設定檔在 /etc/cni/net.d", "kube-proxy 怎麼把 Service IP 轉到 Pod（iptables 模式）", "<b>CoreDNS<\/b>：Service 與 Pod 的 DNS 名稱格式，例如 service.namespace.svc.cluster.local"]}, {"key": "w6.read", "title": "本週參考", "desc": "看不懂原理時查。", "points": ["feisky《Kubernetes 指南》的 CNI、CSI、CRI 章節（簡中，拿來查原理）"]}]}, {"key": "w7", "title": "第 7 週（1/11～1/17）Networking 後半與 kubeadm 自建叢集", "explanation": "<p>學會從叢集外面連進來的兩種方式 <b>Ingress<\/b> 與新考綱的 <b>Gateway API<\/b>，然後親手用 kubeadm 架一個多節點叢集，這是全程最重要的一次實作。<\/p>", "topics": [{"key": "w7.ingress", "title": "Ingress 與 Gateway API", "desc": "依網址或路徑把流量導到不同 Service。", "points": ["<b>Ingress<\/b> 與 Ingress Controller：Ingress 只是規則，要有 controller 才會生效", "pathType、host 規則、rewrite", "<b>Gateway API<\/b>：GatewayClass、Gateway、HTTPRoute 三層，為什麼它是 Ingress 的後繼者"]}, {"key": "w7.kubeadm", "title": "用 kubeadm 架叢集", "desc": "1 台 control plane + 1～2 台 worker，從零開始。", "points": ["準備節點：關 swap、裝 <b>containerd<\/b>、設定 cgroup driver、開核心模組與 sysctl", "<b>kubeadm init<\/b>、安裝 CNI、<b>kubeadm join<\/b> worker", "在自己的叢集上再練一次升級與 etcd 備份還原", "環境選擇：實驗室 VM（先取得同意）或雲端免費額度"]}, {"key": "w7.read", "title": "本週中文複習", "desc": "新考綱網路主題的中文補充。", "points": ["Gloria Chen 的 Gateway API 篇（Day 26）", "yifan0802 的〈Gateway API vs Ingress〉"]}]}]}, {"name": "新考綱主題與排錯", "explanation": "<p>這一週集中補 <b>2025 年考綱改版新增的工具<\/b>，以及佔比最高的 <b>Troubleshooting（30%）<\/b>。排錯放在最後，是因為它要用到前面所有知識：架構、憑證、網路、儲存都可能是故障點。<\/p>", "themes": [{"key": "w8", "title": "第 8 週（1/18～1/24）Helm、Kustomize、Troubleshooting", "explanation": "<p>學會 <b>Helm<\/b> 與 <b>Kustomize<\/b> 的基本操作，以及一套固定的<b>排錯流程<\/b>。做完這週，遇到壞掉的叢集或應用你知道從哪裡下手。<\/p>", "topics": [{"key": "w8.helm", "title": "Helm", "desc": "K8s 的套件管理器。", "points": ["chart、release、repository 的關係", "helm repo add、install、upgrade、rollback、uninstall，用 --set 或 values 檔覆寫設定", "helm template：看實際產生的 YAML"]}, {"key": "w8.kustomize", "title": "Kustomize", "desc": "不用範本，用疊加的方式管理多環境設定。", "points": ["base 與 <b>overlay<\/b>、kustomization.yaml 的結構", "patches、namePrefix、commonLabels；kubectl apply -k", "Kustomize 和 Helm 各自適合什麼情境"]}, {"key": "w8.ext", "title": "擴充介面", "desc": "K8s 怎麼讓別人擴充它。", "points": ["<b>CRD<\/b> 與 Operator：自訂資源類型，例如 cert-manager、資料庫 operator", "CRI、CNI、CSI 三個標準介面放在一起比較"]}, {"key": "w8.trouble", "title": "排錯流程", "desc": "應用、control plane、node、網路四種故障。", "points": ["<b>應用故障<\/b>：從 Service → Endpoints → Pod 一路往下查，selector 和 port 對不對", "<b>control plane 故障<\/b>：看 /etc/kubernetes/manifests 裡的 static pod 設定和 crictl ps、crictl logs", "<b>node 故障<\/b>：NotReady 時查 systemctl status kubelet、journalctl -u kubelet、kubelet 設定與憑證", "<b>網路故障<\/b>：CNI 有沒有裝好、CoreDNS 是否正常、kube-proxy 狀態", "技巧：照抄正常節點的設定來修壞掉的節點"]}, {"key": "w8.read", "title": "本週中文複習", "desc": "補 Gloria 系列沒寫的部分。", "points": ["yifan0802 的〈Kustomize vs Helm〉、Day 28 Static Pod 與 kubelet、Day 30 troubleshooting", "michael_chen 的 Helm & Kustomize 篇與 Troubleshooting 小技巧篇"]}]}]}, {"name": "模考與考前衝刺", "explanation": "<p>最後三週不學新東西，只做三件事：<b>模考找弱點、補弱點、練速度<\/b>。順序是先用 Udemy 模考和 Lightning Labs 暖身，再用比正式考試更難的 <b>killer.sh<\/b> 兩次確認實力。killer.sh 每次啟用只能用 36 小時，而且資格 2/24 就到期，日期不要拖。<\/p>", "themes": [{"key": "w9", "title": "第 9 週（1/25～1/31）Lightning Labs 與 Udemy 模考", "explanation": "<p>用課程附的限時練習和 3 回模考，第一次體驗<b>考試節奏<\/b>，並列出自己的弱點清單。<\/p>", "topics": [{"key": "w9.mock", "title": "Udemy 模考", "desc": "Lightning Labs 加 Mock Exam 1～3。", "points": ["每回都計時 2 小時、只查官方文件，模擬正式考場", "錯的題目寫進弱點清單，對應的卡片標「要複習」", "注意：這 3 回<b>沒有新考綱題型<\/b>，Kustomize、Gateway API 要另外用 Killercoda 練"]}, {"key": "w9.gap", "title": "查漏", "desc": "對照考綱，確認每一項都碰過。", "points": ["用 michael_chen GitHub 版的「考綱 ↔ 文章」對照表逐項打勾", "開始讀考前心得：yltw〈2026 CKA 考試經驗分享〉、celin〈CKA 2025 實戰經驗分享〉"]}]}, {"key": "w10", "title": "第 10 週（2/1～2/7）killer.sh 第 1 次", "explanation": "<p>用第一次 killer.sh 看清楚<b>跟及格線的距離<\/b>。分數低很正常，有人第一次只拿 16 分；重點是 36 小時內把詳解看完、題目重做一遍。春節連假（2/6 起）剛好落在這週後半，拿來補弱點。<\/p>", "topics": [{"key": "w10.killer1", "title": "killer.sh 第 1 次（2/2 啟用）", "desc": "完整計時做一次，再徹底檢討。", "points": ["先計時 2 小時做完，不看答案", "36 小時內看完每題詳解，錯的題目重做到會", "記下哪類題目最花時間：常見是排錯和 etcd"]}, {"key": "w10.speed", "title": "考試速度技巧", "desc": "把操作練到不用想。", "points": ["<code>alias k=kubectl<\/code>、<code>export do=--dry-run=client -o yaml<\/code> 這類捷徑", "vim 基本操作與縮排設定；考試環境的複製貼上是 Ctrl+Shift+C / V", "每題先切 context；一題超過 5 分鐘先跳過、用 Flag 標記", "練習在<b>英文官方文件<\/b>裡快速搜尋和跳轉，建立自己的關鍵字清單"]}, {"key": "w10.weak", "title": "補弱點", "desc": "針對第 1 次 killer.sh 的錯題。", "points": ["Killercoda 的 CKA scenario 針對弱點刷題", "回頭重看對應的 Udemy 章節與 lab"]}]}, {"key": "w11", "title": "第 11 週（2/8～2/15）killer.sh 第 2 次與最後準備", "explanation": "<p>用第二次 killer.sh 確認<b>弱點已經補起來<\/b>，然後把考試當天的環境準備好。<\/p>", "topics": [{"key": "w11.killer2", "title": "killer.sh 第 2 次（2/10 啟用）", "desc": "題目跟第 1 次一樣，這次求速度和正確率。", "points": ["目標是在時間內做完、不靠詳解", "還不熟的題型再用 Killercoda 補"]}, {"key": "w11.env", "title": "考場準備", "desc": "避免考試當天被行政問題卡住。", "points": ["讀 michael_chen〈CKA 攻略〉的報名、PSI check-in、房間要求段落", "確認證件已上傳、電腦通過 PSI 系統檢查、房間桌面清空", "2/15 只輕鬆複習，不開新題"]}]}]}, {"name": "考試日", "explanation": "<p>考試當天與之後的安排。<\/p>", "themes": [{"key": "exam", "title": "2/16（二）10:00 考 CKA", "explanation": "<p>考試 2 小時、只能查 kubernetes.io 官方文件。成績大約 24 小時內寄出，<b>沒過要在 2/24 前重考<\/b>，因為重考機會跟資格一起到期。<\/p>", "topics": [{"key": "exam.day", "title": "考試當天", "desc": "照平常模考的節奏做。", "points": ["提早 30 分鐘 check-in，準備好證件", "先做有把握的題目，卡住就 Flag 跳過，最後再回來"]}, {"key": "exam.retake", "title": "成績與重考", "desc": "2/17 看成績，沒過立刻排重考。", "points": ["沒過：2/17 就排 2/24 前的重考時段，針對成績單上的弱項複習", "通過：確認證書與 Credly 徽章寄到哪個 email，更新履歷與 LinkedIn"]}]}]}]</script>
+<script>
+(function () {
+  var DATA = JSON.parse(document.getElementById("data").textContent);
+  var META = {
+    w1:  { code: "W01", range: "12/1 – 12/6",  start: "2026-12-01", end: "2026-12-06", name: "Core Concepts 與環境", domains: ["Cluster Architecture"] },
+    w2:  { code: "W02", range: "12/7 – 12/13", start: "2026-12-07", end: "2026-12-13", name: "Scheduling 與 Logging & Monitoring", domains: ["Workloads & Scheduling"] },
+    w3:  { code: "W03", range: "12/14 – 12/20", start: "2026-12-14", end: "2026-12-20", name: "Application Lifecycle Management", domains: ["Workloads & Scheduling"] },
+    w4:  { code: "W04", range: "12/21 – 12/27", start: "2026-12-21", end: "2026-12-27", name: "Cluster Maintenance", domains: ["Cluster Architecture"] },
+    w5:  { code: "W05", range: "12/28 – 1/3",  start: "2026-12-28", end: "2027-01-03", name: "Security", domains: ["Cluster Architecture", "Services & Networking"] },
+    w6:  { code: "W06", range: "1/4 – 1/10",   start: "2027-01-04", end: "2027-01-10", name: "Storage 與 Networking 前半", domains: ["Storage", "Services & Networking"] },
+    w7:  { code: "W07", range: "1/11 – 1/17",  start: "2027-01-11", end: "2027-01-17", name: "Networking 後半與 kubeadm 自建叢集", domains: ["Services & Networking", "Cluster Architecture"] },
+    w8:  { code: "W08", range: "1/18 – 1/24",  start: "2027-01-18", end: "2027-01-24", name: "Helm、Kustomize、Troubleshooting", domains: ["Troubleshooting", "Cluster Architecture"] },
+    w9:  { code: "W09", range: "1/25 – 1/31",  start: "2027-01-25", end: "2027-01-31", name: "Lightning Labs 與 Udemy 模考", domains: ["全範圍"] },
+    w10: { code: "W10", range: "2/1 – 2/7",    start: "2027-02-01", end: "2027-02-07", name: "killer.sh 第 1 次", domains: ["全範圍"] },
+    w11: { code: "W11", range: "2/8 – 2/15",   start: "2027-02-08", end: "2027-02-15", name: "killer.sh 第 2 次與最後準備", domains: ["全範圍"] },
+    exam:{ code: "考試", range: "2/16（二）10:00", start: "2027-02-16", end: "2027-02-24", name: "考 CKA", domains: [] }
+  };
+  var DOMAINS = [["Troubleshooting", 30], ["Cluster Architecture", 25], ["Services & Networking", 20], ["Workloads & Scheduling", 15], ["Storage", 10]];
+  var STATES = [["todo", "待辦"], ["doing", "進行中"], ["done", "完成"], ["review", "要複習"]];
+  var KEY = "cka-roadmap-v1";
+  var EXAM = new Date("2027-02-16T10:00:00+08:00");
+
+  var progress = {};
+  try { progress = JSON.parse(localStorage.getItem(KEY) || "{}").topics || {}; } catch (e) { progress = {}; }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ updated: Date.now(), topics: progress })); } catch (e) {}
+  }
+
+  function el(tag, cls, html) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (html != null) n.innerHTML = html;
+    return n;
+  }
+  function plain(s) { var d = document.createElement("div"); d.innerHTML = s; return d.textContent; }
+
+  // Days to exam
+  var days = Math.ceil((EXAM - new Date()) / 86400000);
+  document.getElementById("days").textContent = days > 0 ? days : 0;
+
+  // Domain weights, drawn to the same 0–30% scale
+  var dom = document.getElementById("domains");
+  DOMAINS.forEach(function (d) {
+    var n = el("span", "domain");
+    n.innerHTML = d[0] + "<b>" + d[1] + "%</b>";
+    dom.appendChild(n);
+  });
+
+  // Current week
+  var today = new Date();
+  var ymd = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+  var currentKey = null;
+  Object.keys(META).forEach(function (k) { if (!currentKey && ymd >= META[k].start && ymd <= META[k].end) currentKey = k; });
+  if (!currentKey && ymd < META.w1.start) currentKey = "w1";
+
+  var allTopics = [];
+  var weekEls = [];
+  var root = document.getElementById("phases");
+  root.className = "phases";
+  root.style.display = "flex"; root.style.flexDirection = "column"; root.style.gap = "40px";
+
+  DATA.forEach(function (block, bi) {
+    var phase = el("section", "phase");
+    var head = el("div", "phase-head");
+    head.appendChild(el("p", "eyebrow", "Phase " + (bi + 1)));
+    head.appendChild(el("h2", null, block.name));
+    if (block.explanation) head.appendChild(el("div", null, block.explanation));
+    phase.appendChild(head);
+    var weeks = el("div", "weeks");
+
+    block.themes.forEach(function (theme) {
+      var m = META[theme.key];
+      var week = el("details", "week" + (theme.key === currentKey ? " current" : ""));
+      week.id = "week-" + theme.key;
+      if (theme.key === currentKey) week.open = true;
+      var sum = el("summary");
+      var chips = m.domains.map(function (d) { return '<span class="chip">' + d + "</span>"; }).join("");
+      sum.innerHTML =
+        '<span class="wk-code">' + m.code + "</span>" +
+        '<span class="wk-main"><span class="wk-date">' + m.range + (theme.key === currentKey ? '<span class="pill-now">本週</span>' : "") + "</span>" +
+        '<span class="wk-title">' + m.name + "</span>" + (chips ? '<span class="chips">' + chips + "</span>" : "") + "</span>" +
+        '<span class="wk-prog"><span class="wk-count"></span><span class="bar"></span><svg class="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>';
+      week.appendChild(sum);
+
+      var body = el("div", "wk-body");
+      body.appendChild(el("div", "wk-expl", theme.explanation));
+      var list = el("div", "topics");
+
+      theme.topics.forEach(function (t) {
+        allTopics.push(t.key);
+        var st = progress[t.key] || "todo";
+        var card = el("article", "topic");
+        card.dataset.state = st;
+        var top = el("div", "topic-head");
+        var txt = el("div", "topic-text");
+        txt.innerHTML = '<div class="topic-title">' + t.title + '</div><div class="topic-desc">' + t.desc + "</div>";
+        top.appendChild(txt);
+        var group = el("div", "state");
+        group.setAttribute("role", "radiogroup");
+        group.setAttribute("aria-label", t.title + " 的狀態");
+        STATES.forEach(function (s) {
+          var id = "st-" + t.key.replace(/[^a-zA-Z0-9]/g, "-") + "-" + s[0];
+          var inp = document.createElement("input");
+          inp.type = "radio"; inp.name = "st-" + t.key; inp.value = s[0]; inp.id = id;
+          if (s[0] === st) inp.checked = true;
+          inp.addEventListener("change", function () {
+            if (s[0] === "todo") delete progress[t.key]; else progress[t.key] = s[0];
+            card.dataset.state = s[0];
+            save(); refresh();
+          });
+          var lab = el("label", null, s[1]); lab.htmlFor = id;
+          group.appendChild(inp); group.appendChild(lab);
+        });
+        top.appendChild(group);
+        card.appendChild(top);
+
+        var pts = el("details", "points");
+        pts.appendChild(el("summary", null, "要學什麼（" + t.points.length + "）"));
+        var ul = el("ul");
+        t.points.forEach(function (p) { ul.appendChild(el("li", null, p)); });
+        pts.appendChild(ul);
+        var foot = el("div", "points-foot");
+        var cp = el("button", "btn copy", "複製這張卡給 Claude");
+        cp.type = "button";
+        cp.addEventListener("click", function () {
+          copy(t.title + "\n\n" + t.points.map(function (p) { return "· " + plain(p); }).join("\n"), "已複製「" + t.title + "」");
+        });
+        foot.appendChild(cp);
+        pts.appendChild(foot);
+        card.appendChild(pts);
+        list.appendChild(card);
+      });
+      body.appendChild(list);
+      week.appendChild(body);
+      weeks.appendChild(week);
+      weekEls.push({ el: week, theme: theme });
+    });
+    phase.appendChild(weeks);
+    root.appendChild(phase);
+  });
+
+  function barHTML(c, total) {
+    function w(n) { return (total ? n / total * 100 : 0) + "%"; }
+    return '<i class="d" style="width:' + w(c.done) + '"></i><i class="p" style="width:' + w(c.doing) + '"></i><i class="r" style="width:' + w(c.review) + '"></i>';
+  }
+  function counts(keys) {
+    var c = { done: 0, doing: 0, review: 0 };
+    keys.forEach(function (k) { var s = progress[k]; if (c[s] != null) c[s]++; });
+    return c;
+  }
+  function refresh() {
+    var c = counts(allTopics), total = allTopics.length;
+    document.getElementById("overall-text").textContent = "完成 " + c.done + " / " + total + " 張卡 · 進行中 " + c.doing + " · 要複習 " + c.review;
+    document.getElementById("overall-pct").textContent = Math.round(c.done / total * 100) + "%";
+    document.getElementById("overall-bar").innerHTML = barHTML(c, total);
+    weekEls.forEach(function (w) {
+      var keys = w.theme.topics.map(function (t) { return t.key; });
+      var wc = counts(keys);
+      w.el.querySelector(".wk-count").textContent = wc.done + " / " + keys.length;
+      var wb = w.el.querySelector(".wk-prog .bar");
+      wb.innerHTML = barHTML(wc, keys.length);
+      wb.hidden = !(wc.done || wc.doing || wc.review);
+    });
+  }
+  refresh();
+
+  var toastTimer;
+  function toast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 1800);
+  }
+  function copy(text, msg) {
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      toast(ok ? msg : "無法自動複製，請手動選取");
+    }
+    try {
+      navigator.clipboard.writeText(text).then(function () { toast(msg); }, fallback);
+    } catch (e) { fallback(); }
+  }
+
+  document.getElementById("open-all").addEventListener("click", function () { weekEls.forEach(function (w) { w.el.open = true; }); });
+  document.getElementById("close-all").addEventListener("click", function () { weekEls.forEach(function (w) { w.el.open = false; }); });
+  document.getElementById("export").addEventListener("click", function () {
+    var lines = ["CKA Roadmap 進度（" + ymd + "）"];
+    weekEls.forEach(function (w) {
+      w.theme.topics.forEach(function (t) {
+        var s = progress[t.key]; if (s) lines.push(t.key + " " + t.title + "：" + STATES.filter(function (x) { return x[0] === s; })[0][1]);
+      });
+    });
+    if (lines.length === 1) lines.push("（還沒有標記任何卡片）");
+    copy(lines.join("\n"), "已複製進度");
+  });
+})();
+</script>
+
+</body>
+</html>
