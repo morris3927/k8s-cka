@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pod 的環境變數與 command / args｜CKA Roadmap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="notes.css">
+</head>
+<body>
+<div class="wrap">
+
+<nav class="crumbs" aria-label="路徑">
+  <a href="../index.html">CKA Roadmap</a><span>/</span>
+  <a href="../index.html#week-w1">W01 Core Concepts 與環境</a><span>/</span>
+  <span>環境變數與 command</span>
+</nav>
+
+<header>
+  <p class="eyebrow">鐵人賽 Day 05</p>
+  <h1>Pod 的環境變數與 command / args</h1>
+  <p class="lead">怎麼把設定用環境變數傳進 Pod，以及怎麼改寫 container 啟動時執行的指令。這一頁會用到 Mac 上的 Docker，因為 Pod 的 <code>command</code> / <code>args</code> 要先對照 Dockerfile 的 <code>ENTRYPOINT</code> / <code>CMD</code> 才看得懂。</p>
+  <div class="meta">
+    <span class="tag">對應文章：michael_chen《入門 Kubernetes 到考取 CKA 證照》Day 05</span>
+    <span class="tag">K8s v1.37.0 · kind v0.33.0</span>
+    <span class="tag">約 90 分鐘</span>
+  </div>
+</header>
+
+<nav class="toc" aria-label="目錄">
+  <p>目錄</p>
+  <ol>
+    <li><a href="#prep">開始前：確認環境</a></li>
+    <li><a href="#env">環境變數</a></li>
+    <li><a href="#downward">Downward API</a></li>
+    <li><a href="#cmdargs">command 與 args（為什麼 container 會結束）</a></li>
+    <li><a href="#dockerfile">Docker 的 ENTRYPOINT 與 CMD</a></li>
+    <li><a href="#kindload">kind 載入本機 image</a></li>
+    <li><a href="#podcmd">Pod 的 command 與 args</a></li>
+    <li><a href="#shc">/bin/sh -c</a></li>
+    <li><a href="#practice">綜合練習</a></li>
+    <li><a href="#pit">原文的錯誤</a></li>
+    <li><a href="#review">總複習</a></li>
+  </ol>
+</nav>
+
+<h2 id="prep"><span class="n">01</span>開始前：確認環境</h2>
+<p>先確認你有一個叢集可以用，而且 kubectl 對著它。</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kind get clusters
+kubectl config current-context
+kubectl get nodes</pre></div>
+<div class="explain">
+  <div class="row"><code>kind get clusters</code><span>列出有哪些 kind 叢集。<span class="see">例如 <code>practice</code>。<b><code>No kind clusters found</code> 就是沒有叢集</b>，照下面重建</span></span></div>
+  <div class="row"><code>kubectl config current-context</code><span>印出 kubectl 現在對著哪個叢集。<span class="see"><code>kind-叢集名</code></span></span></div>
+  <div class="row"><code>kubectl get nodes</code><span>列出 Node。<span class="see">至少 1 個 <code>Ready</code>（剛建好 10 秒內可能是 <code>NotReady</code>）</span></span></div>
+</div>
+<div class="box bad">
+  <span class="t">沒有叢集或 current-context 是空的</span>
+  <p><code>kubectl</code> 會報 <code>current-context is not set</code> 或 <code>connection refused</code>。這篇用單 Node 就夠，重建一個：</p>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kind create cluster --name practice
+kubectl get nodes</pre></div>
+<div class="explain">
+  <div class="row"><code>kind create cluster --name practice</code><span>建一個叫 <code>practice</code> 的單 Node 叢集。<span class="see">最後有 <code>Set kubectl context to "kind-practice"</code>；我實測約 22 秒</span></span></div>
+  <div class="row"><code>kubectl get nodes</code><span>確認 Node 起來了。<span class="see"><code>practice-control-plane</code> 是 <code>Ready</code></span></span></div>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>mkdir -p ~/k8s-practice/day05
+cd ~/k8s-practice/day05
+pwd</pre></div>
+<div class="explain">
+  <div class="row"><code>mkdir -p ~/k8s-practice/day05</code><span>建 <code>day05</code> 資料夾；<code>-p</code> 連上層一起建、已存在也不報錯。</span></div>
+  <div class="row"><code>cd ~/k8s-practice/day05</code><span>進到資料夾。後面的 <code>-f 檔名.yaml</code> 都在這裡執行。</span></div>
+  <div class="row"><code>pwd</code><span>確認所在位置。<span class="see"><code>/Users/你的帳號/k8s-practice/day05</code></span></span></div>
+</div>
+<p><b>每次開新的終端機視窗，先 <code>cd ~/k8s-practice/day05</code>。</b></p>
+
+<h2 id="env"><span class="n">02</span>環境變數：用 YAML 與 kubectl run 設定</h2>
+<p><b>環境變數（environment variable）</b> 是一組 <code>名字=值</code>，程式啟動時可以讀到，例如資料庫的位址或帳號。把設定放在環境變數、而不是寫死在程式裡，同一個 image 就能在不同環境（開發、測試、正式）用不同的設定。</p>
+<p>在 Pod 的 YAML 裡，環境變數寫在 <code>spec.containers[].env[]</code>。這份檔案是給 <b>kubectl</b> 讀的 K8s 資源，放在 <code>~/k8s-practice/day05</code>：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; env-demo.yaml &lt;&lt;'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: env-demo
+spec:
+  containers:
+  - command: ["sleep", "300"]
+    env:
+    - name: USER
+      value: michael
+    image: busybox
+    name: busybox
+EOF
+kubectl apply -f env-demo.yaml</pre></div>
+<div class="explain">
+  <div class="row"><code>cat &gt; env-demo.yaml &lt;&lt;'EOF' … EOF</code><span>把 <code>EOF</code> 兩行之間的內容寫進檔案（也可以用 <code>vim env-demo.yaml</code> 手打）。</span></div>
+  <div class="row"><code>command: ["sleep", "300"]</code><span>讓 busybox 睡 300 秒，否則它一啟動就結束（§03 會說明為什麼）。</span></div>
+  <div class="row"><code>env:<br>- name: USER<br>  value: michael</code><span>設一個環境變數 <code>USER=michael</code>。<code>name</code> 是名字，<code>value</code> 是值。</span></div>
+  <div class="row"><code>kubectl apply -f env-demo.yaml</code><span>建立 Pod。<span class="see"><code>pod/env-demo created</code></span></span></div>
+</div>
+<p>確認變數真的進到 container 了。<code>kubectl exec</code> 的 <code>--</code> 後面是要在 container 裡執行的指令：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl wait --for=condition=Ready pod/env-demo --timeout=90s
+kubectl exec env-demo -- sh -c 'echo $USER'</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl wait --for=condition=Ready pod/env-demo --timeout=90s</code><span>等 Pod 準備好，最多等 90 秒。<span class="see"><code>pod/env-demo condition met</code></span></span></div>
+  <div class="row"><code>kubectl exec env-demo -- sh -c 'echo $USER'</code><span>在 container 裡執行 <code>sh -c 'echo $USER'</code>。<b>單引號很重要</b>：它讓 <code>$USER</code> 留到 container 裡才被展開，不會被你 Mac 的 shell 先吃掉。<span class="see"><code>michael</code></span></span></div>
+</div>
+<p>你也可以用互動的方式進去看：<code>kubectl exec -it env-demo -- /bin/sh</code>，進去後打 <code>echo $USER</code>，<code>exit</code> 離開。我用非互動方式驗證過。<span class="src seen">已實測</span></p>
+<h3>不寫 YAML，用 kubectl run --env</h3>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run env-demo-2 --image busybox --env="USER=Mike" --command -- sleep 300
+kubectl run env-demo-3 --image busybox --env="USER=Mike" --env="PASSWORD=abc123" --command -- sleep 300</pre></div>
+<div class="explain">
+  <div class="row"><code>--env="USER=Mike"</code><span>設一個環境變數。<b>要設多個就重複寫多個 <code>--env</code></b>。</span></div>
+  <div class="row"><code>--command -- sleep 300</code><span><code>--</code> 後面是「要執行的指令」（<code>--command</code> 的意思是把它當成 command，不是 args，下一節會細講）。</span></div>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl wait --for=condition=Ready pod/env-demo-2 pod/env-demo-3 --timeout=90s
+kubectl exec env-demo-2 -- sh -c 'echo $USER'
+kubectl exec env-demo-3 -- sh -c 'echo $USER $PASSWORD'</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl wait … pod/env-demo-2 pod/env-demo-3</code><span>一次等兩個 Pod 都 Ready。</span></div>
+  <div class="row"><code>… 'echo $USER'</code><span>看單個變數。<span class="see"><code>Mike</code></span></span></div>
+  <div class="row"><code>… 'echo $USER $PASSWORD'</code><span>看兩個變數。<span class="see"><code>Mike abc123</code></span></span></div>
+</div>
+<p><span class="src seen">已實測</span></p>
+<h3>原文的一個坑：環境變數的 value 一定要是字串</h3>
+<p>原文的多變數範例寫 <code>value: 123456</code>（沒加引號）。YAML 會把 <code>123456</code> 當成<b>數字</b>，但環境變數的值必須是字串。我照原文寫成檔案跑：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; env-num.yaml &lt;&lt;'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: env-num
+spec:
+  containers:
+  - command: ["sleep", "300"]
+    env:
+    - name: USER
+      value: michael
+    - name: PASSWORD
+      value: 123456
+    image: busybox
+    name: busybox
+EOF
+kubectl apply -f env-num.yaml</pre></div>
+<div class="explain">
+  <div class="row"><code>value: 123456</code><span><b>不加引號的數字</b>，YAML 解讀成 number。</span></div>
+  <div class="row"><code>kubectl apply -f env-num.yaml</code><span>嘗試建立。<span class="see"><b>失敗</b>：<code>json: cannot unmarshal number into Go struct field EnvVar.spec.containers.env.value of type string</code></span></span></div>
+</div>
+<p>錯誤訊息的意思是「收到一個數字，但這個欄位要字串」。<b>改成 <code>value: "123456"</code>（加雙引號）就能建立</b>，我實測成功（<code>pod/env-num created</code>）。<span class="src seen">已實測</span></p>
+<div class="box ok">
+  <span class="t">CKA 會用到這個</span>
+  <p><b>環境變數的 value 是數字或 <code>true</code>/<code>false</code> 時一定要加引號。</b> 考試時手改 YAML 最容易在這裡出錯，而且錯誤訊息不直覺。<code>kubectl run --env="PASSWORD=123456"</code> 沒這個問題：我用 <code>--dry-run=client -o yaml</code> 看過，kubectl 自己產生的是 <code>value: "123456"</code>（已加引號）。<span class="src seen">已實測</span></p>
+</div>
+
+<h2 id="downward"><span class="n">03</span>Downward API：讓 Pod 知道自己是誰</h2>
+<p>有時 container 需要知道「自己這個 Pod」的資訊，例如 Pod 名字、IP、跑在哪個 Node。<b>Downward API</b> 就是讓你把這些資訊當成環境變數塞進 container，不用讓 container 自己去問 API Server。做法是把 <code>value</code> 換成 <code>valueFrom.fieldRef.fieldPath</code>，指定要取 Pod 物件的哪個欄位。</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; env-from-pod-info.yaml &lt;&lt;'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: env-from-pod-info
+spec:
+  restartPolicy: Never
+  containers:
+    - name: test
+      image: busybox
+      command: [ "sh", "-c", "echo $MY_NODE_NAME $MY_POD_NAME $MY_POD_NAMESPACE $MY_POD_IP" ]
+      env:
+        - name: MY_NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: MY_POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: MY_POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: MY_POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+EOF
+kubectl apply -f env-from-pod-info.yaml</pre></div>
+<div class="explain">
+  <div class="row"><code>valueFrom:<br>  fieldRef:<br>    fieldPath: spec.nodeName</code><span>不給固定的值，改成「去讀這個 Pod 物件的 <code>spec.nodeName</code>」，也就是 Pod 被排到哪個 Node。</span></div>
+  <div class="row"><code>fieldPath: metadata.name / metadata.namespace / status.podIP</code><span>依序取 Pod 名字、所在 namespace、Pod IP。</span></div>
+  <div class="row"><code>restartPolicy: Never</code><span><b>我加的一行</b>：這個 Pod 印完就結束，不加的話預設 <code>Always</code> 會一直重啟（原因見下一節）。原文沒有這行。</span></div>
+  <div class="row"><code>kubectl apply -f env-from-pod-info.yaml</code><span>建立。<span class="see"><code>pod/env-from-pod-info created</code></span></span></div>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl get pod env-from-pod-info
+kubectl logs env-from-pod-info</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl get pod env-from-pod-info</code><span>看狀態。這個 Pod 印完就結束，所以是 <code>Completed</code>，不是 <code>Running</code>。<span class="see">STATUS <code>Completed</code>、READY <code>0/1</code></span></span></div>
+  <div class="row"><code>kubectl logs env-from-pod-info</code><span>看 container 印出的東西。<span class="see">四個值：Node 名、Pod 名、namespace、Pod IP</span></span></div>
+</div>
+<pre class="diagram">p05-control-plane env-from-pod-info default 10.244.0.9</pre>
+<p>分別是 Node 名、Pod 名、namespace、Pod IP（你的 Node 名與 IP 會不同）。<span class="src seen">已實測</span></p>
+<p>不知道某個欄位叫什麼路徑時，把 Pod 整份 YAML 印出來找：<code>kubectl get pod &lt;pod名&gt; -o yaml</code>（<code>-o yaml</code> = 以 YAML 格式輸出）。我實測：輸出裡 <code>nodeName:</code> 在 <code>spec:</code> 底下、<code>podIP:</code> 在 <code>status:</code> 底下，正好對應上面用的 <code>spec.nodeName</code>、<code>status.podIP</code>。<span class="src seen">已實測</span></p>
+<div class="box ok">
+  <span class="t">CKA 會用到這個</span>
+  <p><code>kubectl get &lt;資源&gt; &lt;名字&gt; -o yaml</code> 是找欄位路徑的方式之一；<b><code>kubectl explain pod.spec.containers.env.valueFrom.fieldRef</code> 更直接</b>，我實測它會列出 <code>fieldRef</code> 支援的路徑（<code>metadata.name</code>、<code>metadata.namespace</code>、<code>spec.nodeName</code> 等），並說明欄位用途。<code>kubectl explain pod.spec.containers.env</code> 則顯示 <code>env</code> 本身的說明（包含「Cannot be updated」，也就是不能事後修改）。<span class="src seen">已實測</span></p>
+</div>
+
+<h2 id="cmdargs"><span class="n">04</span>container 一啟動就結束？先搞懂 command 與 args</h2>
+<p>先看一個現象：不給任何指令，直接用 busybox 建 Pod：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run bb-nocmd --image busybox
+kubectl get pod bb-nocmd -w</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl run bb-nocmd --image busybox</code><span>用 busybox 建 Pod，<b>沒給任何要執行的指令</b>。<span class="see"><code>pod/bb-nocmd created</code></span></span></div>
+  <div class="row"><code>kubectl get pod bb-nocmd -w</code><span>持續觀察狀態（<code>-w</code> = watch）。<b>會佔住視窗</b>，觀察夠了按 <code>Ctrl+C</code>。<span class="see">STATUS 先 <code>ContainerCreating</code>，然後反覆在 <code>Completed</code> 之間變化，RESTARTS 一直增加</span></span></div>
+</div>
+<p>原文說這個 Pod 會是 <code>CrashLoopBackOff</code>。我實際每 20 秒觀察了約 4 分鐘：</p>
+<pre class="diagram">t+ 20s  ContainerCreating  0
+t+ 40s  Completed          2 (16s ago)
+t+ 60s  Running            3 (24s ago)    ← 短暫在跑
+t+ 80s  Completed          3 (45s ago)
+t+120s  Completed          4 (61s ago)
+t+240s  Completed          5 (2m17s ago)
+...（再過一陣子）CrashLoopBackOff   5 (93s ago)</pre>
+<p><b>前 4 分鐘大多是 <code>Completed</code>，<code>CrashLoopBackOff</code> 要等它重啟到一定次數、等待時間拉長後才會出現</b>（我在約 4 分 20 秒時看到）。所以如果你剛建完看到 <code>Completed</code> 不是異常，只是還沒到。<span class="src seen">已實測</span></p>
+<p>為什麼會這樣：busybox 的預設指令是開一個 shell 等你輸入，但 Pod 裡沒有人輸入，shell 馬上結束 → container 結束 → Pod 的 <code>restartPolicy</code> 預設是 <code>Always</code>，會一直重啟它 → 重啟越多次，等待越久，最後顯示 <code>CrashLoopBackOff</code>（<b>重啟太頻繁而進入的等待狀態</b>）。</p>
+<div class="box">
+  <span class="t"><code>Completed</code> 與 <code>CrashLoopBackOff</code> 的差別</span>
+  <p><code>Completed</code> 表示 container <b>正常結束</b>（exit code 0），<code>CrashLoopBackOff</code> 表示它<b>一直結束又一直被重啟</b>。兩者在這個例子裡其實是同一件事的不同階段。排錯時先看 <code>kubectl describe pod</code> 的 <code>Exit Code</code>：我這裡是 <code>0</code>，也就是它不是「壞掉」，只是「做完了」。</p>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete pod bb-nocmd --wait=false</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl delete pod bb-nocmd --wait=false</code><span>刪掉；<code>--wait=false</code> 表示不等它真的刪完就回來。</span></div>
+</div>
+<p>解法是給它一個<b>不會馬上結束的指令</b>：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run bb-sleep --image busybox --command -- sleep 3600
+kubectl wait --for=condition=Ready pod/bb-sleep --timeout=90s</pre></div>
+<div class="explain">
+  <div class="row"><code>--command -- sleep 3600</code><span><code>--command</code> 表示後面的是「要執行的指令」，<code>sleep 3600</code> 睡一小時，所以 container 一直活著。<span class="see"><code>pod/bb-sleep created</code></span></span></div>
+</div>
+<div class="box">
+  <span class="t"><code>--command</code> 與不加的差別</span>
+  <p><code>kubectl run 名字 --image 映像 -- 參數</code>（沒有 <code>--command</code>）：<code>--</code> 後面變成 <b>args（參數）</b>。<code>kubectl run … --command -- 指令 參數</code>：<code>--</code> 後面變成 <b>command（指令）</b>。下一節會看到這兩個詞在 Dockerfile 對應什麼。<span class="src seen">已實測</span></p>
+</div>
+<p>再補三個 <code>kubectl exec</code> 的行為，我都實測過：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl exec bb-sleep -c bb-sleep -- echo ok-c
+kubectl exec bb-sleep echo hi
+kubectl exec bb-sleep -c nosuch -- echo x</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl exec bb-sleep -c bb-sleep -- echo ok-c</code><span><code>-c</code> 指定要進哪個 container（Pod 有多個時才需要）。<code>-c</code> 要寫在 <code>--</code> <b>之前</b>。<span class="see"><code>ok-c</code></span></span></div>
+  <div class="row"><code>kubectl exec bb-sleep echo hi</code><span><b>沒有 <code>--</code></b>。<span class="see">新版 kubectl 直接拒絕：<code>error: exec [POD] [COMMAND] is not supported anymore. Use exec [POD] -- [COMMAND] instead</code></span></span></div>
+  <div class="row"><code>kubectl exec bb-sleep -c nosuch -- echo x</code><span><code>-c</code> 指到不存在的 container。<span class="see"><code>error: container nosuch is not valid for pod bb-sleep out of: bb-sleep</code>（還會列出有效的名字）</span></span></div>
+</div>
+<p><span class="src seen">已實測</span></p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete pod bb-sleep --wait=false</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl delete pod bb-sleep --wait=false</code><span>刪掉。</span></div>
+</div>
+<div class="box ok">
+  <span class="t">CKA 會用到這個</span>
+  <p><code>kubectl exec &lt;pod&gt; -- &lt;指令&gt;</code> 的 <code>--</code> 不能省。多 container 的 Pod 要用 <code>-c</code> 指定，錯了它會<b>列出有效的 container 名字</b>，不用猜。</p>
+</div>
+
+<h2 id="dockerfile"><span class="n">05</span>先在 Docker 看 ENTRYPOINT 與 CMD，才看得懂 Pod 的 command 與 args</h2>
+<p>Pod 的 <code>command</code> 和 <code>args</code> 其實是對應 Dockerfile 裡的兩個欄位。所以先回到你熟悉的 Docker 看一次。一個 Linux 指令的格式是 <code>指令 [選項] 參數</code>，例如 <code>sleep 300</code> 裡 <code>sleep</code> 是指令、<code>300</code> 是參數。</p>
+<div class="tbl"><table>
+<tr><th>Dockerfile</th><th>意思</th><th>Pod YAML 對應</th></tr>
+<tr><td><code>ENTRYPOINT</code></td><td>container 啟動時<b>一定會執行的指令</b>（相當於 command）</td><td><code>command</code></td></tr>
+<tr><td><code>CMD</code></td><td>傳給 ENTRYPOINT 的<b>預設參數</b>（可被覆蓋）</td><td><code>args</code></td></tr>
+</table></div>
+<div class="box">
+  <span class="t">這一節在你的 Mac 上用 Docker，不是在 kind 裡</span>
+  <p>下面的 <code>docker build</code> / <code>docker run</code> 是用你 Mac 上的 Docker Desktop。原文用作者上傳到 Docker Hub 的 image <code>michaelchenn1225/my-echo</code>，<b>我實測這個 image 已經拉不到了</b>（<code>not found</code>），所以改成自己 build 兩個等價的 image。</p>
+</div>
+<p>先建一個放 Dockerfile 的資料夾，並寫兩份：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>mkdir -p img1 img2
+printf 'FROM alpine\nCMD ["echo", "1"]\n' &gt; img1/Dockerfile
+printf 'FROM alpine\nENTRYPOINT ["echo"]\nCMD ["2"]\n' &gt; img2/Dockerfile
+cat img1/Dockerfile img2/Dockerfile</pre></div>
+<div class="explain">
+  <div class="row"><code>mkdir -p img1 img2</code><span>建兩個資料夾，各放一份 Dockerfile。</span></div>
+  <div class="row"><code>printf 'FROM alpine\nCMD ["echo", "1"]\n' &gt; img1/Dockerfile</code><span>寫第一份：以 <code>alpine</code>（極小的 Linux）為底，<code>CMD</code> 預設執行 <code>echo 1</code>。<code>printf</code> 的 <code>\n</code> 是換行，<code>&gt;</code> 寫進檔案。</span></div>
+  <div class="row"><code>printf 'FROM alpine\nENTRYPOINT ["echo"]\nCMD ["2"]\n' &gt; img2/Dockerfile</code><span>寫第二份：<code>ENTRYPOINT</code> 固定是 <code>echo</code>，<code>CMD</code> 預設參數是 <code>2</code>。</span></div>
+  <div class="row"><code>cat img1/Dockerfile img2/Dockerfile</code><span>把兩個檔案印出來確認。<span class="see">第一份有 <code>CMD ["echo", "1"]</code>；第二份有 <code>ENTRYPOINT ["echo"]</code> 與 <code>CMD ["2"]</code></span></span></div>
+</div>
+<div class="box warn">
+  <span class="t">CMD 要寫成 JSON 陣列，每個詞各自一個字串</span>
+  <p><code>CMD ["echo", "1"]</code> 是對的，<b><code>CMD ["echo 1"]</code> 是錯的</b>：它會被當成「一個叫 <code>echo 1</code> 的程式」。我實測後者報 <code>exec: "echo 1": executable file not found in $PATH</code>。<span class="src seen">已實測</span></p>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>docker build -q -t my-echo:v1 img1
+docker build -q -t my-echo:v2 img2
+docker images my-echo</pre></div>
+<div class="explain">
+  <div class="row"><code>docker build -q -t my-echo:v1 img1</code><span>依 <code>img1/</code> 裡的 Dockerfile 建 image。<code>-t my-echo:v1</code> 是命名與標籤，<code>-q</code> 安靜模式（只印 image ID）。<span class="see">一行 <code>sha256:…</code></span></span></div>
+  <div class="row"><code>docker build -q -t my-echo:v2 img2</code><span>建第二個。<span class="see">一行 <code>sha256:…</code></span></span></div>
+  <div class="row"><code>docker images my-echo</code><span>列出名字是 <code>my-echo</code> 的 image。<span class="see"><code>my-echo   v1</code> 與 <code>my-echo   v2</code> 兩列</span></span></div>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>docker run --rm my-echo:v1
+docker run --rm my-echo:v1 echo hello
+docker run --rm my-echo:v2
+docker run --rm my-echo:v2 hello-v2
+docker run --rm --entrypoint="env" my-echo:v2</pre></div>
+<div class="explain">
+  <div class="row"><code>docker run --rm my-echo:v1</code><span>跑 v1。<code>--rm</code> 表示結束後自動刪掉 container。<span class="see"><code>1</code></span></span></div>
+  <div class="row"><code>docker run --rm my-echo:v1 echo hello</code><span>v1 只有 CMD，後面接的東西<b>整個取代 CMD</b>，所以要把完整指令 <code>echo hello</code> 寫出來。<span class="see"><code>hello</code></span></span></div>
+  <div class="row"><code>docker run --rm my-echo:v2</code><span>跑 v2：ENTRYPOINT <code>echo</code> 加上預設參數 CMD <code>2</code>。<span class="see"><code>2</code></span></span></div>
+  <div class="row"><code>docker run --rm my-echo:v2 hello-v2</code><span>v2 有 ENTRYPOINT，後面接的東西只取代 CMD（參數），所以只寫 <code>hello-v2</code> 就好。<span class="see"><code>hello-v2</code></span></span></div>
+  <div class="row"><code>docker run --rm --entrypoint="env" my-echo:v2</code><span><code>--entrypoint</code> 連 ENTRYPOINT 也換掉，改成執行 <code>env</code>（印出環境變數）。<span class="see"><code>PATH=…</code>、<code>HOSTNAME=…</code>、<code>HOME=/root</code></span></span></div>
+</div>
+<p>四種結果都和原文一致（<code>1</code>、<code>hello</code>、<code>2</code>、<code>hello-v2</code>）。<b>重點：ENTRYPOINT 是「指令」，CMD 是「參數」；<code>docker run image 後面的東西</code> 取代的是 CMD。</b><span class="src seen">已實測</span></p>
+<div class="box ok">
+  <span class="t">CKA 會用到這個</span>
+  <p>這個 ENTRYPOINT / CMD 與 Pod 的 <code>command</code> / <code>args</code> 對照是考 Workloads 時的基本功：想改 container 的啟動指令，改 <code>command</code>；只想換參數，改 <code>args</code>。</p>
+</div>
+
+<h2 id="kindload"><span class="n">06</span>把本機 image 放進 kind：為什麼拉不到，怎麼辦</h2>
+<p>現在把 <code>my-echo:v2</code> 跑成 Pod。先建檔：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; echo-2.yaml &lt;&lt;'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: echo-2
+spec:
+  restartPolicy: Never
+  containers:
+  - name: echo-2
+    image: my-echo:v2
+EOF
+kubectl apply -f echo-2.yaml
+kubectl get pod echo-2</pre></div>
+<div class="explain">
+  <div class="row"><code>restartPolicy: Never</code><span>跑完就結束、不重啟（這個 container 印完就結束）。</span></div>
+  <div class="row"><code>image: my-echo:v2</code><span>用剛剛在 Mac 上 build 的 image。</span></div>
+  <div class="row"><code>kubectl apply -f echo-2.yaml</code><span>建立。<span class="see"><code>pod/echo-2 created</code></span></span></div>
+  <div class="row"><code>kubectl get pod echo-2</code><span>等十幾秒看狀態。<span class="see"><b><code>ImagePullBackOff</code></b></span></span></div>
+</div>
+<p><b>失敗了。</b> <code>describe</code> 看原因：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl describe pod echo-2 | grep -E 'Failed|Pulling'</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl describe pod echo-2</code><span>印出 Pod 的詳細資訊（含 Events）。</span></div>
+  <div class="row"><code>| grep -E 'Failed|Pulling'</code><span>只留含 <code>Failed</code> 或 <code>Pulling</code> 的行。<code>-E</code> 是用擴充的正規表示式，<code>|</code> 在裡面是「或」。<span class="see"><code>Failed to pull image "my-echo:v2": … docker.io/library/my-echo:v2 … failed to resolve</code></span></span></div>
+</div>
+<p>原因：<b>kind 的 Node 是一個獨立的 Docker container，裡面有自己的 containerd，看不到你 Mac 上 Docker 的 image。</b> kubelet 只好去 Docker Hub 找 <code>docker.io/library/my-echo:v2</code>，當然沒有。<span class="src seen">已實測</span></p>
+<div class="box">
+  <span class="t">怎麼讓 Node 拿到你的本機 image</span>
+  <p>用 <code>kind load docker-image</code> 把 Mac 上 Docker 裡的 image <b>複製進 Node</b>。</p>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete pod echo-2
+kind load docker-image my-echo:v1 my-echo:v2 --name practice
+docker exec practice-control-plane crictl images | grep my-echo</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl delete pod echo-2</code><span>先刪掉失敗的 Pod。</span></div>
+  <div class="row"><code>kind load docker-image my-echo:v1 my-echo:v2 --name practice</code><span>把兩個 image 載入名叫 <code>practice</code> 的 kind 叢集（<code>--name</code> 換成你的叢集名）。<span class="see"><code>Image: "my-echo:v1" … not yet present on node "practice-control-plane", loading...</code></span></span></div>
+  <div class="row"><code>docker exec practice-control-plane crictl images</code><span>進到 Node 裡面（Node 就是個 Docker container），用 <code>crictl</code>（containerd 的指令工具）列出 Node 裡的 image。</span></div>
+  <div class="row"><code>| grep my-echo</code><span>只留 <code>my-echo</code>。<span class="see"><code>docker.io/library/my-echo   v1</code>、<code>… v2</code></span></span></div>
+</div>
+<p><code>crictl images</code> 列出的清單裡要有 <code>my-echo</code>，代表 Node 裡真的有了。再建 Pod：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl apply -f echo-2.yaml
+kubectl get pod echo-2
+kubectl logs echo-2</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl apply -f echo-2.yaml</code><span>再建一次。</span></div>
+  <div class="row"><code>kubectl get pod echo-2</code><span>看狀態。<span class="see"><code>Completed</code>（印完就結束）</span></span></div>
+  <div class="row"><code>kubectl logs echo-2</code><span>看輸出。<span class="see"><code>2</code>（ENTRYPOINT <code>echo</code> + 預設參數 <code>2</code>）</span></span></div>
+</div>
+<p>Pod 成功跑完，輸出是 <code>2</code>，代表 kubelet 用的是 Node 裡已載入的 image。<span class="src seen">已實測</span></p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete pod echo-2</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl delete pod echo-2</code><span>刪掉。</span></div>
+</div>
+<h3>imagePullPolicy 與 tag 的關係：<code>:latest</code> 會踩到的坑</h3>
+<p><b><code>imagePullPolicy</code></b> 決定 kubelet 要不要去遠端拉 image：<code>IfNotPresent</code>（本機沒有才拉）、<code>Always</code>（每次都去查）、<code>Never</code>（只用本機的）。<b>如果你不寫，預設是：tag 是 <code>:latest</code>（或沒寫 tag）時用 <code>Always</code>，其他 tag 用 <code>IfNotPresent</code>。</b> 我用 API Server 實測過：不寫 policy 時，<code>nginx</code>、<code>nginx:latest</code> 會被填成 <code>Always</code>，<code>nginx:1.25</code> 與 digest 寫法會被填成 <code>IfNotPresent</code>。下面再用實驗看它在 kind 上造成的後果。<span class="src seen">已實測</span></p>
+<p>我把同一個 image 打上 <code>:latest</code> 標籤、載入 kind，然後用三種 policy 各跑一次：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>docker tag my-echo:v2 my-echo:latest
+kind load docker-image my-echo:latest --name practice</pre></div>
+<div class="explain">
+  <div class="row"><code>docker tag my-echo:v2 my-echo:latest</code><span>幫 <code>my-echo:v2</code> 再取一個名字 <code>my-echo:latest</code>（同一個 image，多一個標籤）。</span></div>
+  <div class="row"><code>kind load docker-image my-echo:latest --name practice</code><span>載入 kind。</span></div>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>for pol in Never IfNotPresent Always; do
+cat &gt; pol-$pol.yaml &lt;&lt;EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pol-$(echo $pol | tr 'A-Z' 'a-z')
+spec:
+  restartPolicy: Never
+  containers:
+  - name: c
+    image: my-echo:latest
+    imagePullPolicy: $pol
+EOF
+done
+kubectl apply -f pol-Never.yaml -f pol-IfNotPresent.yaml -f pol-Always.yaml
+kubectl get pod pol-never pol-ifnotpresent pol-always</pre></div>
+<div class="explain">
+  <div class="row"><code>for pol in Never IfNotPresent Always; do … done</code><span>用迴圈一次寫出三份 YAML，只差 <code>imagePullPolicy</code> 那行。（這段 shell 比較長，你不必手打，直接複製貼上；它不是 K8s 的語法。）</span></div>
+  <div class="row"><code>imagePullPolicy: $pol</code><span>分別是 <code>Never</code>、<code>IfNotPresent</code>、<code>Always</code>。</span></div>
+  <div class="row"><code>kubectl apply -f a.yaml -f b.yaml -f c.yaml</code><span><code>-f</code> 可以重複寫，一次建多個檔案。</span></div>
+  <div class="row"><code>kubectl get pod pol-never pol-ifnotpresent pol-always</code><span>一次看三個 Pod。</span></div>
+</div>
+<div class="tbl"><table>
+<tr><th>imagePullPolicy</th><th>結果</th><th>原因</th></tr>
+<tr><td><code>Never</code></td><td><b><code>Completed</code>（成功）</b></td><td>只用本機 image，Node 裡有</td></tr>
+<tr><td><code>IfNotPresent</code></td><td><b><code>Completed</code>（成功）</b></td><td>本機有就不拉</td></tr>
+<tr><td><code>Always</code></td><td><b><code>ErrImagePull</code> → <code>ImagePullBackOff</code>（失敗）</b></td><td>每次都要去遠端查，遠端沒有 <code>my-echo</code></td></tr>
+</table></div>
+<p>所以在 kind 裡使用本機 image 時，<b>要嘛用非 <code>:latest</code> 的 tag（例如 <code>:v2</code>，預設 <code>IfNotPresent</code>），要嘛明確寫 <code>imagePullPolicy: IfNotPresent</code></b>。如果 tag 是 <code>:latest</code> 又不寫 policy，預設會是 <code>Always</code>，在 kind 上就會失敗。這是自己 build image 在 kind 上測試時最常見的坑。<span class="src seen">已實測</span></p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete pod pol-never pol-ifnotpresent pol-always</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl delete pod pol-never pol-ifnotpresent pol-always</code><span>一次刪三個（名字用空格隔開）。</span></div>
+</div>
+<div class="box ok">
+  <span class="t">CKA 會用到這個</span>
+  <p><code>imagePullPolicy</code> 常出現在考題的 Pod 規格裡，<code>ErrImagePull</code> / <code>ImagePullBackOff</code> 是排錯題的常客。看到它，先 <code>describe</code> 看 Events 中的 <code>Failed to pull image</code> 訊息，判斷是 image 名字錯、沒有權限，還是 policy 的問題。</p>
+</div>
+
+<h2 id="podcmd"><span class="n">07</span>在 Pod 裡改寫 command 與 args</h2>
+<p>現在把 Pod 的 <code>command</code> 與 <code>args</code> 跟剛才的 Docker 結果對起來。三個 Pod，都用 <code>my-echo:v2</code>（ENTRYPOINT <code>echo</code>、CMD <code>2</code>）：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; echo-hello.yaml &lt;&lt;'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: echo-hello
+spec:
+  restartPolicy: Never
+  containers:
+  - name: echo-hello
+    image: my-echo:v2
+    args: ["hello-v2"]
+EOF
+cat &gt; my-cat.yaml &lt;&lt;'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: my-cat
+spec:
+  restartPolicy: Never
+  containers:
+  - name: my-cat
+    image: my-echo:v2
+    command: ["cat"]
+    args: ["/etc/os-release"]
+EOF
+kubectl apply -f echo-hello.yaml -f my-cat.yaml
+kubectl logs echo-hello
+kubectl logs my-cat</pre></div>
+<div class="explain">
+  <div class="row"><code>args: ["hello-v2"]</code><span><b>只改 args</b>：取代 image 的 <code>CMD</code>，ENTRYPOINT <code>echo</code> 不變 → 執行 <code>echo hello-v2</code>。</span></div>
+  <div class="row"><code>command: ["cat"]<br>args: ["/etc/os-release"]</code><span><b>command 與 args 都改</b>：取代 ENTRYPOINT 與 CMD → 執行 <code>cat /etc/os-release</code>。</span></div>
+  <div class="row"><code>kubectl logs echo-hello</code><span>看輸出。<span class="see"><code>hello-v2</code></span></span></div>
+  <div class="row"><code>kubectl logs my-cat</code><span>看輸出（Alpine 的系統版本資訊）。<span class="see"><code>NAME="Alpine Linux"</code>、<code>ID=alpine</code>、<code>VERSION_ID=…</code></span></span></div>
+</div>
+<p>結果與原文一致（<code>VERSION_ID</code> 的數字會因 image 版本不同）。<b>對照表成立：Pod 的 <code>command</code> 取代 <code>ENTRYPOINT</code>，<code>args</code> 取代 <code>CMD</code>。</b><span class="src seen">已實測</span></p>
+<h3>常見的錯：把整串指令寫成一個字串</h3>
+<p>原文提醒不要寫 <code>command: ["cat /etc/os-release"]</code>（整串放進一個字串）。我實測：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; bad-cat.yaml &lt;&lt;'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-cat
+spec:
+  restartPolicy: Never
+  containers:
+  - name: bad-cat
+    image: my-echo:v2
+    command: ["cat /etc/os-release"]
+EOF
+kubectl apply -f bad-cat.yaml
+kubectl get pod bad-cat
+kubectl describe pod bad-cat | grep -iE 'Reason|Message'</pre></div>
+<div class="explain">
+  <div class="row"><code>command: ["cat /etc/os-release"]</code><span><b>整串在一個引號裡</b>：K8s 會當成「一個叫 <code>cat /etc/os-release</code> 的程式」。</span></div>
+  <div class="row"><code>kubectl get pod bad-cat</code><span>看狀態。<span class="see"><b><code>StartError</code></b>（不是 <code>Error</code>，是啟動就失敗）</span></span></div>
+  <div class="row"><code>describe … | grep -iE 'Reason|Message'</code><span><code>-i</code> 不分大小寫。<span class="see"><code>Reason: StartError</code>；<code>Message</code> 裡有 <code>exec: "cat /etc/os-release": stat cat /etc/os-release: no such file or directory</code></span></span></div>
+</div>
+<p>訊息的重點是 <code>stat cat /etc/os-release: no such file or directory</code>：它去找一個<b>名字叫「cat /etc/os-release」的檔案</b>，當然找不到。<b>指令與每個參數要各自一個字串：<code>["cat", "/etc/os-release"]</code>。</b> 這個 <code>StartError</code> 是我實測看到的，原文沒寫。<span class="src seen">已實測</span></p>
+<div class="box ok">
+  <span class="t">CKA 會用到這個</span>
+  <p>Pod 卡在 <code>StartError</code>、<code>CreateContainerError</code>，通常是 <code>command</code> / <code>args</code> 寫錯。看 <code>describe</code> 的 <code>Message</code> 就能找到哪個指令跑不起來。</p>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete pod echo-hello my-cat bad-cat</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl delete pod echo-hello my-cat bad-cat</code><span>刪掉三個 Pod。</span></div>
+</div>
+
+<h2 id="shc"><span class="n">08</span>執行長指令與多重指令：/bin/sh -c</h2>
+<p>想執行一串指令（迴圈、多個指令用 <code>;</code> 接起來），在 <code>command</code> 裡一個詞一個詞拆很麻煩。技巧是用 <code>["/bin/sh", "-c", "整串指令"]</code>：<code>/bin/sh</code> 是 shell，<code>-c</code> 表示「後面那一個字串當成指令來執行」，整串放在最後一個引號裡。</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; long-command.yaml &lt;&lt;'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: long-command
+spec:
+  containers:
+  - name: long-command
+    image: busybox
+    command: ["/bin/sh", "-c", "while true; do echo hello; sleep 10; done"]
+EOF
+cat &gt; multi-command.yaml &lt;&lt;'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: multi-command
+spec:
+  restartPolicy: Never
+  containers:
+  - name: multi-command
+    image: busybox
+    command: ["/bin/sh", "-c", "echo hello ; sleep 5; echo done"]
+EOF
+kubectl apply -f long-command.yaml -f multi-command.yaml
+kubectl get pod long-command multi-command
+kubectl logs long-command
+kubectl logs multi-command</pre></div>
+<div class="explain">
+  <div class="row"><code>["/bin/sh", "-c", "while true; do echo hello; sleep 10; done"]</code><span>用 shell 執行一個無窮迴圈：每 10 秒印一次 <code>hello</code>。</span></div>
+  <div class="row"><code>["/bin/sh", "-c", "echo hello ; sleep 5; echo done"]</code><span>依序執行三個指令：印 <code>hello</code>、睡 5 秒、印 <code>done</code>（<code>;</code> 分隔）。</span></div>
+  <div class="row"><code>kubectl get pod long-command multi-command</code><span>一次看兩個。<span class="see"><code>long-command</code> 是 <code>Running</code>；<code>multi-command</code> 約 5 秒後是 <code>Completed</code></span></span></div>
+  <div class="row"><code>kubectl logs long-command</code><span>看迴圈的輸出。<span class="see">一行行 <code>hello</code>（每 10 秒多一行）</span></span></div>
+  <div class="row"><code>kubectl logs multi-command</code><span>看多重指令的輸出。<span class="see"><code>hello</code> 然後 <code>done</code></span></span></div>
+</div>
+<p>等 15 秒左右，<code>long-command</code> 已印出兩行 <code>hello</code>，<code>multi-command</code> 印出 <code>hello</code> 和 <code>done</code>。<span class="src seen">已實測</span></p>
+<div class="box ok">
+  <span class="t">CKA 會用到這個</span>
+  <p><b><code>command: ["/bin/sh", "-c", "…"]</code> 是考試最常用的寫法</b>：要在 Pod 裡跑多個指令、用 <code>$變數</code>、<code>&amp;&amp;</code> 或迴圈時，都得靠 <code>sh -c</code>。<code>kubectl run … --command -- sh -c "…"</code> 也是同樣的意思。</p>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete pod long-command multi-command</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl delete pod long-command multi-command</code><span>刪掉。</span></div>
+</div>
+
+<h2 id="practice"><span class="n">09</span>綜合練習：一個 Pod、兩個 container、各自的環境變數</h2>
+<p>題目（原文）：建一個 Pod，有兩個 container。第一個 <code>echo-user</code>：環境變數 <code>myUser=u1</code>，先等 10 秒再印出它。第二個 <code>echo-user-2</code>：環境變數 <code>myUser=u2</code>，每秒印一次。<b>這就是考試的解題流程：先用指令產生 YAML 樣本，再編輯。</b></p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run echo-user --image busybox --env="myUser=u1" --dry-run=client -o yaml --command -- sleep 10 &gt; env-demo.yaml
+cat env-demo.yaml</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl run echo-user --image busybox --env="myUser=u1"</code><span>定義第一個 container 的名字、image、環境變數。</span></div>
+  <div class="row"><code>--dry-run=client -o yaml</code><span><b>不真的建立</b>，只把「如果建立，YAML 會長怎樣」印出來。</span></div>
+  <div class="row"><code>--command -- sleep 10</code><span>指令是 <code>sleep 10</code>。</span></div>
+  <div class="row"><code>&gt; env-demo.yaml</code><span>把印出來的 YAML 寫進檔案。</span></div>
+  <div class="row"><code>cat env-demo.yaml</code><span>看產生的樣本。<span class="see">有 <code>labels: run: echo-user</code>、<code>command: [sleep, "10"]</code>、<code>env: myUser=u1</code>、<code>resources: {}</code> 等（kubectl 自動補的欄位）</span></span></div>
+</div>
+<p>現在編輯它：把第一個 container 的 <code>command</code> 改成 <code>["sh", "-c", "sleep 10; echo $myUser"]</code>，並<b>加上第二個 container</b>。用 vim 開檔（<code>vim env-demo.yaml</code>）改，或直接用下面這份完整版覆蓋：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; env-demo.yaml &lt;&lt;'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    run: echo-user
+  name: echo-user
+spec:
+  containers:
+  - command: ["sh", "-c", "sleep 10; echo $myUser"]
+    env:
+    - name: myUser
+      value: u1
+    image: busybox
+    name: echo-user
+  - command: ["sh", "-c", "while true; do echo $myUser; sleep 1; done"]
+    env:
+    - name: myUser
+      value: u2
+    image: busybox
+    name: echo-user-2
+EOF
+kubectl apply -f env-demo.yaml
+kubectl get pod echo-user</pre></div>
+<div class="explain">
+  <div class="row"><code>command: ["sh", "-c", "sleep 10; echo $myUser"]</code><span>第一個 container：睡 10 秒，再印環境變數 <code>myUser</code>。</span></div>
+  <div class="row"><code>第二個 container（echo-user-2）</code><span><code>env</code> 的 <code>myUser</code> 是 <code>u2</code>；<code>while true; do echo $myUser; sleep 1; done</code> 每秒印一次。</span></div>
+  <div class="row"><code>kubectl apply -f env-demo.yaml</code><span>建立。<span class="see"><code>pod/echo-user created</code></span></span></div>
+  <div class="row"><code>kubectl get pod echo-user</code><span>看狀態。<span class="see"><b>READY 是 <code>2/2</code></b>（兩個 container）；RESTARTS 欄會看到數字（原因見下）</span></span></div>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl logs echo-user -c echo-user
+kubectl logs echo-user -c echo-user-2 | tail -3
+kubectl logs echo-user</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl logs echo-user -c echo-user</code><span>看<b>第一個</b> container 的輸出。<span class="see"><b>可能是空的</b>（原因見下）</span></span></div>
+  <div class="row"><code>kubectl logs echo-user -c echo-user-2 | tail -3</code><span>看第二個的輸出，<code>tail -3</code> 只留最後 3 行。<span class="see"><code>u2</code>、<code>u2</code>、<code>u2</code></span></span></div>
+  <div class="row"><code>kubectl logs echo-user</code><span><b>不指定 <code>-c</code></b>。<span class="see"><code>Defaulted container "echo-user" out of: echo-user, echo-user-2</code>（K8s 挑了第一個，並提醒你）</span></span></div>
+</div>
+<p><b>第一個 container 的 logs 常常是空的，RESTARTS 還會增加，這是正常的</b>，原文沒提。原因：第一個 container 睡 10 秒、印一次 <code>u1</code> 就<b>結束了</b>，而 Pod 的 <code>restartPolicy</code> 預設是 <code>Always</code>，所以 kubelet 把它<b>重啟</b>；重啟後的 logs 是新的一輪，睡 10 秒內還沒印東西。要看「上一輪」印的 <code>u1</code>：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl logs echo-user -c echo-user --previous
+kubectl get pod echo-user -o jsonpath='{range .status.containerStatuses[*]}{.name}{" restarts="}{.restartCount}{"\n"}{end}'</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl logs echo-user -c echo-user --previous</code><span><code>--previous</code> 看這個 container <b>上一輪</b>的 log（它被重啟過，才有上一輪）。<span class="see"><code>u1</code></span></span></div>
+  <div class="row"><code>kubectl get pod echo-user -o jsonpath='{range …}…{end}'</code><span>用 jsonpath 逐一列出每個 container 的名字與重啟次數（<code>range … end</code> 是迴圈）。<span class="see"><code>echo-user restarts=2</code>、<code>echo-user-2 restarts=0</code></span></span></div>
+</div>
+<p><b>兩個 container 各自管自己的重啟</b>：第一個重啟了 2 次，第二個一次都沒有。實測：<code>echo-user restarts=2</code>、<code>echo-user-2 restarts=0</code>；<code>--previous</code> 印出 <code>u1</code>。<span class="src seen">已實測</span></p>
+<div class="box ok">
+  <span class="t">CKA 會用到這個</span>
+  <p><b><code>kubectl logs &lt;pod&gt; -c &lt;container&gt; --previous</code> 是排錯必備</b>：container 重啟後，出錯前的 log 在「上一輪」，不加 <code>--previous</code> 看到的是新的一輪，往往是空的或不完整。</p>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete pod echo-user</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl delete pod echo-user</code><span>刪掉。</span></div>
+</div>
+
+<h2 id="pit"><span class="n">10</span>原文的錯誤與版本差異</h2>
+<p>原文是 2024 年、K8s v1.31。以下是我照著做時確認到的差異，<b>照抄原文會遇到</b>：</p>
+<div class="tbl"><table>
+<tr><th>原文</th><th>問題</th><th>怎麼辦</th></tr>
+<tr><td>環境變數範例 <code>value: 123456</code></td><td>不加引號是數字，K8s 拒絕：<code>cannot unmarshal number into … of type string</code></td><td>加引號：<code>value: "123456"</code></td></tr>
+<tr><td><code>docker run michaelchenn1225/my-echo:v1</code>、Pod 用 <code>michaelchenn1225/my-echo:v2</code></td><td>作者的 image 已經拉不到，<code>kubectl</code> 回 <code>not found</code></td><td>本頁改成自己用 <code>docker build</code> 做，再 <code>kind load docker-image</code> 載入</td></tr>
+<tr><td>沒提 kind 要載入本機 image</td><td>直接用本機 image 建 Pod 會 <code>ImagePullBackOff</code></td><td><code>kind load docker-image 映像 --name 叢集名</code></td></tr>
+<tr><td><code>kubectl run busybox --image busybox</code> 會是 <code>CrashLoopBackOff</code></td><td>我實測前約 4 分鐘是 <code>Completed</code>，之後才變 <code>CrashLoopBackOff</code></td><td>兩者是同一件事的不同階段，看 <code>Exit Code: 0</code> 判斷</td></tr>
+<tr><td><code>env-from-pod-info.yaml</code> 沒有 <code>restartPolicy</code></td><td>預設 <code>Always</code>，印完就被重啟，<code>Completed</code> 之後 RESTARTS 一直增加（我實測 30 秒內 RESTARTS 就到 2）</td><td>本頁加上 <code>restartPolicy: Never</code></td></tr>
+<tr><td>綜合練習的 logs</td><td>第一個 container 的 <code>kubectl logs</code> 常是空的（它被重啟了），原文只寫輸出是 <code>u1</code></td><td>用 <code>--previous</code> 看上一輪</td></tr>
+<tr><td><code>kubectl exec -it busybox -c &lt;name&gt; -- /bin/sh</code></td><td>寫法可以用（我實測 <code>-c</code> 放 <code>--</code> 前有效），但沒有 <code>--</code> 的舊寫法已被新版拒絕</td><td>一律寫成 <code>kubectl exec Pod -- 指令</code></td></tr>
+<tr><td><code>my-cat</code> 輸出的 <code>VERSION_ID</code></td><td>alpine 版本會隨時間變（我實測是 <code>3.25.0</code>）</td><td>數字不同是正常的</td></tr>
+<tr><td><code>docker run --entrypoint="env"</code> 輸出的 <code>HOSTNAME</code></td><td>每次是新 container，值不同</td><td>正常，不用對</td></tr>
+</table></div>
+<p>另外：原文 Day 05 沒有說明 <code>kind</code> 與 Mac Docker 之間 image 不互通，這是在 kind 上最容易卡關的地方，所以本頁用一整節說明。</p>
+
+<h2 id="review"><span class="n">11</span>總複習：所有指令</h2>
+<div class="tbl review"><table>
+<tr><th>指令</th><th>做什麼</th><th>回到</th></tr>
+<tr><th colspan="3">環境變數</th></tr>
+<tr><td><code>kubectl run 名字 --image 映像 --env="K=V" --command -- 指令</code></td><td>建 Pod 並設環境變數（多個就重複 <code>--env</code>）</td><td><a href="#env">§02</a></td></tr>
+<tr><td><code>kubectl exec 名字 -- sh -c 'echo $變數'</code></td><td>在 container 裡印環境變數（單引號讓 <code>$變數</code> 留到 container 裡才展開）</td><td><a href="#env">§02</a></td></tr>
+<tr><td><code>kubectl exec 名字 -- 指令</code></td><td>在 container 裡執行指令；<code>--</code> 不能省</td><td><a href="#env">§02</a> <a href="#cmdargs">§04</a></td></tr>
+<tr><td><code>kubectl exec 名字 -c container名 -- 指令</code></td><td>多 container 時指定進哪一個</td><td><a href="#cmdargs">§04</a></td></tr>
+<tr><td><code>kubectl get pod 名字 -o yaml</code></td><td>看 Pod 完整 YAML，找欄位路徑</td><td><a href="#downward">§03</a></td></tr>
+<tr><th colspan="3">指令不會結束與重啟行為</th></tr>
+<tr><td><code>kubectl run 名字 --image 映像 --command -- sleep 3600</code></td><td>給一個不會馬上結束的指令</td><td><a href="#cmdargs">§04</a></td></tr>
+<tr><td><code>kubectl get pod 名字 -w</code></td><td>持續觀察狀態。<b>佔住視窗</b>，Ctrl+C 結束</td><td><a href="#cmdargs">§04</a></td></tr>
+<tr><td><code>kubectl logs 名字 -c container名</code></td><td>看某個 container 的輸出</td><td><a href="#practice">§09</a></td></tr>
+<tr><td><code>kubectl logs 名字 -c container名 --previous</code></td><td>看 container 重啟前上一輪的輸出</td><td><a href="#practice">§09</a></td></tr>
+<tr><td><code>kubectl describe pod 名字</code></td><td>看狀態、Exit Code、Events</td><td><a href="#cmdargs">§04</a> <a href="#podcmd">§07</a></td></tr>
+<tr><td><code>kubectl wait --for=condition=Ready pod/名字 --timeout=90s</code></td><td>等 Pod 準備好</td><td><a href="#env">§02</a></td></tr>
+<tr><th colspan="3">Docker 與 kind</th></tr>
+<tr><td><code>docker build -q -t 名字:標籤 資料夾</code></td><td>依資料夾裡的 Dockerfile 建 image</td><td><a href="#dockerfile">§05</a></td></tr>
+<tr><td><code>docker run --rm 映像 [參數]</code></td><td>跑一次 container，結束就刪；後面的參數取代 CMD</td><td><a href="#dockerfile">§05</a></td></tr>
+<tr><td><code>docker run --rm --entrypoint="指令" 映像</code></td><td>連 ENTRYPOINT 一起換掉</td><td><a href="#dockerfile">§05</a></td></tr>
+<tr><td><code>docker images 名字</code></td><td>列出本機 image</td><td><a href="#dockerfile">§05</a></td></tr>
+<tr><td><code>docker tag 來源 新名字</code></td><td>幫 image 再取一個名字</td><td><a href="#kindload">§06</a></td></tr>
+<tr><td><code>kind load docker-image 映像 --name 叢集名</code></td><td>把 Mac 上的 image 載入 kind 的 Node</td><td><a href="#kindload">§06</a></td></tr>
+<tr><td><code>docker exec 叢集名-control-plane crictl images</code></td><td>看 Node 裡有哪些 image</td><td><a href="#kindload">§06</a></td></tr>
+<tr><th colspan="3">建立與刪除</th></tr>
+<tr><td><code>kubectl apply -f 檔名.yaml [-f 檔名.yaml]</code></td><td>依 YAML 建立／更新，<code>-f</code> 可重複</td><td><a href="#env">§02</a> <a href="#kindload">§06</a></td></tr>
+<tr><td><code>kubectl run … --dry-run=client -o yaml --command -- 指令 &gt; 檔名.yaml</code></td><td>不建立，產生 YAML 樣本存成檔</td><td><a href="#practice">§09</a></td></tr>
+<tr><td><code>kubectl delete pod 名字 [名字 …]</code></td><td>刪一個或多個 Pod</td><td><a href="#cmdargs">§04</a></td></tr>
+</table></div>
+<h3>Dockerfile 與 Pod 對照速查</h3>
+<div class="tbl"><table>
+<tr><th>你想做的事</th><th>Dockerfile</th><th>Pod YAML</th></tr>
+<tr><td>換掉要執行的指令</td><td><code>ENTRYPOINT ["指令"]</code></td><td><code>command: ["指令"]</code></td></tr>
+<tr><td>換掉預設參數</td><td><code>CMD ["參數"]</code></td><td><code>args: ["參數"]</code></td></tr>
+<tr><td>跑多個指令／迴圈</td><td><code>CMD ["sh", "-c", "…"]</code></td><td><code>command: ["/bin/sh", "-c", "…"]</code></td></tr>
+<tr><td>指令與參數的寫法</td><td>每個詞一個字串</td><td>每個詞一個字串，<b>不能把整串放進同一個引號</b></td></tr>
+</table></div>
+<h3>Pod 狀態速查（本頁碰到的）</h3>
+<div class="tbl"><table>
+<tr><th>STATUS</th><th>意思</th><th>先看哪裡</th></tr>
+<tr><td><code>Completed</code></td><td>container 正常結束（exit code 0）</td><td>如果不該結束，檢查 command / args</td></tr>
+<tr><td><code>CrashLoopBackOff</code></td><td>container 一直結束又被重啟，等待時間越來越長</td><td><code>describe</code> 看 <code>Exit Code</code>；<code>logs --previous</code></td></tr>
+<tr><td><code>StartError</code></td><td>container 根本啟動不了（command 寫錯）</td><td><code>describe</code> 的 <code>Message</code></td></tr>
+<tr><td><code>ErrImagePull</code> / <code>ImagePullBackOff</code></td><td>拉不到 image</td><td><code>describe</code> 的 Events；自己 build 的 image 在 kind 要 <code>kind load</code></td></tr>
+</table></div>
+
+<div class="pager">
+  <a href="day04-pod.html">← 上一篇：Pod：建立、操作、除錯</a>
+  <a href="day06-07-deployment.html">下一篇：ReplicaSet、Deployment 與 Rolling Update →</a>
+</div>
+
+</div>
+<script>
+document.querySelectorAll(".cmd button").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var pre = b.parentNode.querySelector("pre");
+    var clone = pre.cloneNode(true);
+    var cap = clone.querySelector(".cap"); if (cap) cap.remove();
+    var text = clone.textContent;
+    function done() { b.textContent = "已複製"; setTimeout(function () { b.textContent = "複製"; }, 1200); }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
+  });
+});
+</script>
+</body>
+</html>

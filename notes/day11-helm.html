@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Helm：套件管理｜CKA Roadmap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="notes.css">
+</head>
+<body>
+<div class="wrap">
+
+<nav class="crumbs" aria-label="路徑">
+  <a href="../index.html">CKA Roadmap</a><span>/</span>
+  <a href="../index.html#week-w1">W01 Core Concepts 與環境</a><span>/</span>
+  <span>Helm</span>
+</nav>
+
+<header>
+  <p class="eyebrow">鐵人賽 Day 11</p>
+  <h1>Helm：套件管理</h1>
+  <p class="lead">Helm 是 K8s 的套件管理員，把一整組 YAML 打包成 chart，用一行指令安裝、升級、退回。這是「Basic Concept」章節的最後一篇，也是 CKA 2025 年新納入的範圍。</p>
+  <div class="meta">
+    <span class="tag">對應文章：michael_chen《入門 Kubernetes 到考取 CKA 證照》Day 11</span>
+    <span class="tag">Helm v4.3.2 · K8s v1.37.0 · kind v0.33.0</span>
+    <span class="tag">約 90 分鐘</span>
+  </div>
+</header>
+
+<nav class="toc" aria-label="目錄">
+  <p>目錄</p>
+  <ol>
+    <li><a href="#prep">先備觀念與環境</a></li>
+    <li><a href="#install">安裝 Helm</a></li>
+    <li><a href="#chart">取得範例 chart</a></li>
+    <li><a href="#template">模板語法</a></li>
+    <li><a href="#run">安裝、升級、退回、移除</a></li>
+    <li><a href="#values">--set 與 --values</a></li>
+    <li><a href="#package">打包 chart</a></li>
+    <li><a href="#repo">repository</a></li>
+    <li><a href="#diff">helm diff</a></li>
+    <li><a href="#pit">原文的錯誤</a></li>
+    <li><a href="#review">總複習</a></li>
+  </ol>
+</nav>
+
+<h2 id="prep"><span class="n">01</span>開始前：確認環境與先備觀念</h2>
+<p><b>Helm 是 K8s 的「套件管理員」</b>，概念跟 Mac 的 <code>brew</code> 很像：brew 管的是「軟體」，Helm 管的是「一整組 K8s 物件」。你前面學的 Deployment、Service 各自一份 YAML，一個應用常常有十幾份；Helm 把它們打包成一個 <b>chart</b>，用一行指令部署、升級、退回。</p>
+<div class="tbl"><table>
+<tr><th>名詞</th><th>意思</th><th>類比</th></tr>
+<tr><td><b>chart</b></td><td>一個打包好的應用（一個資料夾，裡面是模板與設定）</td><td>brew 的「formula」</td></tr>
+<tr><td><b>release</b></td><td>一個 chart 在叢集裡<b>實際安裝出來的一份</b>；同一個 chart 可以裝很多份，各有名字</td><td>裝好的那個軟體</td></tr>
+<tr><td><b>repository</b></td><td>存放 chart 的地方（一個提供 <code>index.yaml</code> 的網站）</td><td>brew 的 tap / 套件庫</td></tr>
+<tr><td><b>values</b></td><td>可以調整的參數（副本數、image 版本等）</td><td>安裝選項</td></tr>
+</table></div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kind get clusters
+kubectl config current-context
+kubectl get nodes</pre></div>
+<div class="explain">
+  <div class="row"><code>kind get clusters</code><span>列出有哪些 kind 叢集。<span class="see">例如 <code>practice</code>。<code>No kind clusters found</code> 就是沒有，照下面重建</span></span></div>
+  <div class="row"><code>kubectl config current-context</code><span>印出 kubectl 現在對著哪個叢集。<span class="see"><code>kind-叢集名</code></span></span></div>
+  <div class="row"><code>kubectl get nodes</code><span>列出 Node。<span class="see">至少 1 個 <code>Ready</code></span></span></div>
+</div>
+<div class="box bad">
+  <span class="t">沒有叢集或 current-context 是空的</span>
+  <p><code>kubectl</code> 會報 <code>current-context is not set</code> 或 <code>connection refused</code>。這篇單 Node 就夠：</p>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kind create cluster --name practice
+kubectl get nodes</pre></div>
+<div class="explain">
+  <div class="row"><code>kind create cluster --name practice</code><span>建一個叫 <code>practice</code> 的單 Node 叢集。<span class="see">最後有 <code>Set kubectl context to "kind-practice"</code></span></span></div>
+  <div class="row"><code>kubectl get nodes</code><span>確認 Node 起來了。<span class="see"><code>practice-control-plane</code> 是 <code>Ready</code></span></span></div>
+</div>
+
+<h2 id="install"><span class="n">02</span>在 Mac 上安裝 Helm</h2>
+<p>原文示範的是 Debian/Ubuntu 的 <code>apt-get</code> 安裝，<b>Mac 用 Homebrew</b>。這一步會在你的電腦上安裝軟體，所以我沒有替你做：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>export PATH=/opt/homebrew/bin:$PATH
+brew install helm
+helm version</pre></div>
+<div class="explain">
+  <div class="row"><code>export PATH=/opt/homebrew/bin:$PATH</code><span>確保 <code>brew</code> 與它裝的程式找得到（你的 <code>~/.zshrc</code> 已設好的話這行可省略，只對目前視窗有效）。</span></div>
+  <div class="row"><code>brew install helm</code><span>用 Homebrew 安裝 Helm。<span class="see">下載並安裝；我查詢到目前 brew 的版本是 <b>4.3.2</b></span></span></div>
+  <div class="row"><code>helm version</code><span>確認安裝成功與版本。<span class="see"><code>version.BuildInfo{Version:"v4.3.2", GitCommit:"…", GitTreeState:"clean", GoVersion:"go1.27.4", KubeClientVersion:"v1.37"}</code></span></span></div>
+</div>
+<div class="box warn">
+  <span class="t">版本重點：原文是 Helm 3，現在是 Helm 4</span>
+  <p>原文用 <code>v3.15.4</code>。<b>現在 Helm 官網與 brew 都是 Helm 4（我實測 v4.3.2）</b>。我用官方 v4.3.2 binary（下載到暫存資料夾、不動你的系統）把原文的指令實際跑了一遍，絕大多數指令一樣，<b>不一樣的地方我都標在頁面裡</b>（§05 的 <code>--dry-run</code>、§08 的 <code>helm diff</code> 外掛）。<span class="src seen">已實測</span></p>
+</div>
+<p>Helm 用到的設定與快取會放在你的家目錄底下（我跑時把它導到暫存資料夾，所以你的畫面上實際路徑會不同）。接下來的指令都在同一個終端機視窗做，並且先進到練習資料夾：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>mkdir -p ~/k8s-practice/day11
+cd ~/k8s-practice/day11
+pwd</pre></div>
+<div class="explain">
+  <div class="row"><code>mkdir -p ~/k8s-practice/day11</code><span>建資料夾；<code>-p</code> 連上層一起建、已存在也不報錯。</span></div>
+  <div class="row"><code>cd ~/k8s-practice/day11</code><span>進到資料夾。</span></div>
+  <div class="row"><code>pwd</code><span>確認所在位置。<span class="see"><code>/Users/你的帳號/k8s-practice/day11</code></span></span></div>
+</div>
+
+<h2 id="chart"><span class="n">03</span>取得範例 chart，看懂它的結構</h2>
+<p>原文作者準備好了一個範例 chart。我確認它的 GitHub repo 還在，內容也沒變：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>git clone https://github.com/michaelchen1225/helm-demo.git
+cd helm-demo
+find . -type f -not -path './.git/*' | sort</pre></div>
+<div class="explain">
+  <div class="row"><code>git clone https://github.com/michaelchen1225/helm-demo.git</code><span>把範例 chart 下載到本機。<span class="see"><code>Cloning into 'helm-demo'...</code></span></span></div>
+  <div class="row"><code>cd helm-demo</code><span>進到 chart 資料夾。</span></div>
+  <div class="row"><code>find . -type f -not -path './.git/*' | sort</code><span>列出所有檔案（排除 <code>.git</code> 內部檔案）並排序。<span class="see">五個檔案，如下</span></span></div>
+</div>
+<pre class="diagram">./Chart.yaml
+./templates/NOTES.txt
+./templates/nginx-deploy-svc.yaml
+./templates/nginx-deploy.yaml
+./values.yaml</pre>
+<p>原文的目錄圖還畫了一個空的 <code>charts/</code> 資料夾，<b>實際 clone 下來沒有它</b>（Git 不追蹤空資料夾）。它是放「子 chart」的地方，沒用到可以不管。<span class="src seen">已實測</span></p>
+<div class="tbl"><table>
+<tr><th>檔案</th><th>做什麼</th></tr>
+<tr><td><code>Chart.yaml</code></td><td>這個 chart 的名片：名字、版本、描述</td></tr>
+<tr><td><code>values.yaml</code></td><td>預設的參數值（副本數、image 版本）</td></tr>
+<tr><td><code>templates/</code></td><td>K8s 資源的 YAML <b>模板</b>，裡面可以插入變數</td></tr>
+<tr><td><code>templates/NOTES.txt</code></td><td>安裝完成後顯示給使用者的提示文字</td></tr>
+</table></div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat Chart.yaml
+echo
+cat values.yaml
+echo
+cat templates/nginx-deploy.yaml</pre></div>
+<div class="explain">
+  <div class="row"><code>cat Chart.yaml</code><span>看 chart 的名片。<span class="see"><code>name: helm-demo</code>、<code>version: 0.1.0</code>（chart 本身的版本）、<code>appVersion: "1.0.0"</code>（裡面應用的版本）</span></span></div>
+  <div class="row"><code>cat values.yaml</code><span>看預設參數。<span class="see"><code>replicas: 3</code>、<code>image.repository: nginx</code>、<code>image.tag: 1.15</code></span></span></div>
+  <div class="row"><code>cat templates/nginx-deploy.yaml</code><span>看 Deployment 模板。<span class="see"><b>目前所有值都是寫死的</b>：<code>replicas: 3</code>、<code>image: nginx:1.15</code></span></span></div>
+</div>
+<p>也就是說，clone 下來的版本，<code>values.yaml</code> 寫的參數<b>還沒有被模板使用</b>。這就是下一步要做的。（原文的圖放的是改完的版本，但 repo 本身是「改之前」。）<span class="src seen">已實測</span></p>
+<p>順帶一提，如果你要從零開始寫一個 chart，可以用 <code>helm create</code> 產生標準骨架（用完可以刪掉，這裡只是看看）：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cd ..
+helm create helm-demo-2
+find helm-demo-2 -type f | sort
+rm -r helm-demo-2
+cd helm-demo</pre></div>
+<div class="explain">
+  <div class="row"><code>cd ..</code><span>回到上一層（<code>day11</code> 資料夾）。</span></div>
+  <div class="row"><code>helm create helm-demo-2</code><span>產生一個叫 <code>helm-demo-2</code> 的 chart 骨架。<span class="see"><code>Creating helm-demo-2</code></span></span></div>
+  <div class="row"><code>find helm-demo-2 -type f | sort</code><span>看骨架裡有哪些檔案。<span class="see"><code>Chart.yaml</code>、<code>values.yaml</code>、<code>.helmignore</code>、<code>templates/</code> 底下有 <code>deployment.yaml</code>、<code>service.yaml</code>、<code>ingress.yaml</code>、<code>hpa.yaml</code>、<code>_helpers.tpl</code>、<code>NOTES.txt</code>、<code>tests/test-connection.yaml</code> 等</span></span></div>
+  <div class="row"><code>rm -r helm-demo-2</code><span>刪掉這個示範用的資料夾。</span></div>
+  <div class="row"><code>cd helm-demo</code><span>回到我們的範例 chart。</span></div>
+</div>
+<p><code>helm create</code> 產生的骨架比原文的範例複雜很多（我實測有 12 個檔案）。原文只提到「可以用它產生」，這裡的差別要知道。<span class="src seen">已實測</span></p>
+
+<h2 id="template"><span class="n">04</span>把寫死的值改成變數：模板語法</h2>
+<p>模板裡用 <b><code>{{ .物件.參數 }}</code></b> 插入變數。「物件」有三種常用的：</p>
+<div class="tbl"><table>
+<tr><th>物件</th><th>來源</th><th>例子</th></tr>
+<tr><td><code>.Values</code></td><td><code>values.yaml</code>（以及你 <code>--set</code> 的）</td><td><code>{{ .Values.replicas }}</code></td></tr>
+<tr><td><code>.Chart</code></td><td><code>Chart.yaml</code> 的內容</td><td><code>{{ .Chart.Name }}</code></td></tr>
+<tr><td><code>.Release</code></td><td>這次安裝的資訊（Name、Namespace 等）</td><td><code>{{ .Release.Name }}</code></td></tr>
+</table></div>
+<p>現在編輯 <code>templates/nginx-deploy.yaml</code>，把三個地方換成變數。你可以用 <code>vim templates/nginx-deploy.yaml</code> 手改，或直接用下面這段覆蓋整份檔案：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; templates/nginx-deploy.yaml &lt;&lt;'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: nginx-deploy
+  name: {{ .Release.Name }}-nginx-deploy
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      app: nginx-deploy
+  template:
+    metadata:
+      labels:
+        app: nginx-deploy
+    spec:
+      containers:
+      - image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+        name: nginx
+EOF</pre></div>
+<div class="explain">
+  <div class="row"><code>cat &gt; templates/nginx-deploy.yaml &lt;&lt;'EOF' … EOF</code><span>用檔案內容覆蓋 <code>templates/nginx-deploy.yaml</code>。</span></div>
+  <div class="row"><code>name: {{ .Release.Name }}-nginx-deploy</code><span>Deployment 名字加上 release 名字當前綴。這樣同一個 chart 裝兩份時，Deployment 名字不會撞。</span></div>
+  <div class="row"><code>replicas: {{ .Values.replicas }}</code><span>副本數改用 <code>values.yaml</code> 的 <code>replicas</code>。</span></div>
+  <div class="row"><code>image: {{ .Values.image.repository }}:{{ .Values.image.tag }}</code><span>image 用 <code>values.yaml</code> 的 <code>image.repository</code> 加冒號再加 <code>image.tag</code>。</span></div>
+</div>
+<p><b>改完之前，先 <code>lint</code> 一下</b>。<code>helm lint</code> 檢查 chart 有沒有語法錯誤（要在 chart 資料夾裡執行，<code>.</code> 代表當前資料夾）：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm lint .</pre></div>
+<div class="explain">
+  <div class="row"><code>helm lint .</code><span>檢查當前資料夾這個 chart 的語法。<span class="see"><code>==&gt; Linting .</code>、<code>[INFO] Chart.yaml: icon is recommended</code>、<b><code>1 chart(s) linted, 0 chart(s) failed</code></b></span></span></div>
+</div>
+<p><code>icon is recommended</code> 只是提示（建議加一個圖示），不是錯誤，<code>0 chart(s) failed</code> 才是重點。<span class="src seen">已實測</span></p>
+<p>故意弄壞縮排看錯誤長怎樣（我用腳本把一行縮排弄亂，原文也有類似示範）：</p>
+<pre class="diagram">==&gt; Linting .
+[INFO] Chart.yaml: icon is recommended
+[ERROR] templates/nginx-deploy.yaml: unable to parse YAML: error converting YAML to JSON: yaml: line 17: did not find expected key
+
+Error: 1 chart(s) linted, 1 chart(s) failed</pre>
+<p>錯誤會直接指出是哪個檔案、第幾行，修好之後再 <code>lint</code> 就會回到 <code>0 failed</code>。這跟 <code>kubectl apply</code> 的 YAML 縮排錯誤是同一類問題。<span class="src seen">已實測</span></p>
+<p>接著<b>預覽</b>：<code>helm template</code> 把變數代進模板，印出「如果安裝，K8s 會收到什麼」，但<b>不會真的安裝</b>：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm template .</pre></div>
+<div class="explain">
+  <div class="row"><code>helm template .</code><span>把 <code>values.yaml</code> 的值代入所有模板，印出最後的 YAML。不連叢集、不安裝。<span class="see">兩份 YAML（Service 與 Deployment）。Deployment 名字是 <b><code>release-name-nginx-deploy</code></b>（因為還沒指定 release 名，Helm 暫用 <code>release-name</code>）、<code>replicas: 3</code>、<code>image: nginx:1.15</code></span></span></div>
+</div>
+<p>這證明模板的三個變數都被正確代入。<span class="src seen">已實測</span></p>
+<div class="box ok">
+  <span class="t">CKA 會用到這個</span>
+  <p><b><code>helm template</code>、<code>helm lint</code>、<code>helm install --dry-run=client</code> 是「不動叢集」的檢查指令</b>，考試時改完 values 想確認結果，先用它們看，比裝了再刪快。</p>
+</div>
+
+<h2 id="run"><span class="n">05</span>安裝、升級、退回、移除</h2>
+<p>離開 chart 資料夾，用 <b><code>helm install 名稱 chart路徑</code></b> 安裝。<b>名稱</b>是這次安裝（release）的名字，由你取：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cd ..
+helm install first-chart ./helm-demo</pre></div>
+<div class="explain">
+  <div class="row"><code>cd ..</code><span>回到上一層（<code>day11</code>）。</span></div>
+  <div class="row"><code>helm install first-chart ./helm-demo</code><span>安裝：release 名叫 <code>first-chart</code>，chart 是 <code>./helm-demo</code>。<span class="see">見下</span></span></div>
+</div>
+<pre class="diagram">NAME: first-chart
+LAST DEPLOYED: Wed Dec  9 19:46:59 2026
+NAMESPACE: default
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+NOTES:
+Hi !
+This is the helm demo from Day 11</pre>
+<p><code>STATUS: deployed</code> 與 <code>NOTES:</code> 後面那兩行就是 <code>NOTES.txt</code> 的內容。我多看到一行 <code>DESCRIPTION: Install complete</code>，原文沒有（Helm 4 新增的欄位）。<span class="src seen">已實測</span></p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl rollout status deploy/first-chart-nginx-deploy --timeout=120s
+kubectl get deploy,svc
+helm list</pre></div>
+<div class="explain">
+  <div class="row"><code>kubectl rollout status deploy/first-chart-nginx-deploy --timeout=120s</code><span>等 Deployment 部署完成。<span class="see"><code>successfully rolled out</code></span></span></div>
+  <div class="row"><code>kubectl get deploy,svc</code><span>一次看 Deployment 與 Service（用逗號列出多種資源）。<span class="see"><code>deployment.apps/first-chart-nginx-deploy   3/3</code>；<code>service/nginx-deploy-svc   ClusterIP</code></span></span></div>
+  <div class="row"><code>helm list</code><span>列出已安裝的 release。<span class="see"><code>first-chart  default  1  …  deployed  helm-demo-0.1.0  1.0.0</code></span></span></div>
+</div>
+<p>注意名字：Deployment 是 <b><code>first-chart-nginx-deploy</code></b>（有 release 前綴，因為模板用了 <code>.Release.Name</code>），但 Service 還是 <b><code>nginx-deploy-svc</code></b>（沒前綴，因為模板沒改它）。這個差別在 §06 會造成一個問題。<span class="src seen">已實測</span></p>
+<h3>升級：改 values.yaml 再 upgrade</h3>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>sed -i '' 's/^replicas: 3/replicas: 1/' helm-demo/values.yaml
+cat helm-demo/values.yaml
+helm upgrade first-chart ./helm-demo
+kubectl get deploy first-chart-nginx-deploy</pre></div>
+<div class="explain">
+  <div class="row"><code>sed -i '' 's/^replicas: 3/replicas: 1/' helm-demo/values.yaml</code><span>把 <code>values.yaml</code> 的 <code>replicas: 3</code> 改成 <code>1</code>。（Mac 的 <code>sed -i</code> 後面要加 <code>''</code>；也可以直接用 vim 改。）</span></div>
+  <div class="row"><code>cat helm-demo/values.yaml</code><span>確認改好。<span class="see"><code>replicas: 1</code></span></span></div>
+  <div class="row"><code>helm upgrade first-chart ./helm-demo</code><span>升級已安裝的 release。<span class="see"><code>Release "first-chart" has been upgraded. Happy Helming!</code>，<b><code>REVISION: 2</code></b>、<code>DESCRIPTION: Upgrade complete</code></span></span></div>
+  <div class="row"><code>kubectl get deploy first-chart-nginx-deploy</code><span>確認副本數。<span class="see"><code>1/1</code></span></span></div>
+</div>
+<p><code>REVISION: 2</code> 表示這是第二次變更。<span class="src seen">已實測</span></p>
+<h3>退回：helm rollback</h3>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm rollback first-chart 1
+kubectl get deploy first-chart-nginx-deploy
+helm history first-chart</pre></div>
+<div class="explain">
+  <div class="row"><code>helm rollback first-chart 1</code><span>退回 release 到 revision 1，格式 <code>helm rollback release名 版本號</code>。<span class="see"><code>Rollback was a success! Happy Helming!</code></span></span></div>
+  <div class="row"><code>kubectl get deploy first-chart-nginx-deploy</code><span>確認副本數。<span class="see"><code>3/3</code>（回到 3 個了）</span></span></div>
+  <div class="row"><code>helm history first-chart</code><span>看這個 release 的歷史。<span class="see">三筆，見下</span></span></div>
+</div>
+<pre class="diagram">REVISION  UPDATED                    STATUS      CHART            APP VERSION  DESCRIPTION
+1         Wed Dec  9 19:46:59 2026   superseded  helm-demo-0.1.0  1.0.0        Install complete
+2         Wed Dec  9 19:47:32 2026   superseded  helm-demo-0.1.0  1.0.0        Upgrade complete
+3         Wed Dec  9 19:47:37 2026   deployed    helm-demo-0.1.0  1.0.0        Rollback to 1</pre>
+<p><b>退回不是「倒帶」，而是產生新的 revision 3</b>（內容等於 revision 1），這跟 Deployment 的 <code>rollout undo</code> 不太一樣（Deployment 會把舊的 revision 搬到最新編號，Helm 是直接新增一筆）。實測見上。<span class="src seen">已實測</span></p>
+<div class="box ok">
+  <span class="t">CKA 會用到這個</span>
+  <p>Helm 的升級、退回、歷史（<code>upgrade</code>、<code>rollback</code>、<code>history</code>）和 Deployment 的 <code>rollout</code> 系列觀念對應，但<b>考試要的是「用 Helm 做」還是「用 kubectl 做」，看題目指定哪個工具</b>，不要混用。</p>
+</div>
+<h3>--dry-run 的版本差異</h3>
+<p>原文說安裝時加 <code>--dry-run</code> 可以預覽。<b>Helm 4 要寫成 <code>--dry-run=client</code></b>（只在本機渲染）或 <code>--dry-run=server</code>（連叢集驗證）。只寫 <code>--dry-run</code> 還能跑，但會先印警告：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm install x ./helm-demo --dry-run=client</pre></div>
+<div class="explain">
+  <div class="row"><code>helm install x ./helm-demo --dry-run=client</code><span>模擬安裝，不真的建立任何東西。<span class="see"><code>NAME: x</code>、<code>STATUS: pending-install</code>，後面接著渲染結果</span></span></div>
+</div>
+<pre class="diagram">level=WARN msg="--dry-run is deprecated and should be replaced with '--dry-run=client'"</pre>
+<p>上面那行警告是我只寫 <code>--dry-run</code> 時看到的。這跟前面 kubectl 的 <code>--dry-run</code> 警告是同一件事。<span class="src seen">已實測</span></p>
+<h3>移除：helm uninstall</h3>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm uninstall first-chart
+kubectl get deploy,svc</pre></div>
+<div class="explain">
+  <div class="row"><code>helm uninstall first-chart</code><span>移除這個 release：它建立的 Deployment、Service 都會一起被刪。<span class="see"><code>release "first-chart" uninstalled</code></span></span></div>
+  <div class="row"><code>kubectl get deploy,svc</code><span>確認。<span class="see">只剩 <code>service/kubernetes</code></span></span></div>
+</div>
+<p><span class="src seen">已實測</span></p>
+
+<h2 id="values"><span class="n">06</span>調整參數：--set 與 --values</h2>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm install first-chart ./helm-demo --set image.tag=1.16
+kubectl rollout status deploy/first-chart-nginx-deploy --timeout=120s
+kubectl get deploy first-chart-nginx-deploy -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+helm get values first-chart</pre></div>
+<div class="explain">
+  <div class="row"><code>helm install first-chart ./helm-demo --set image.tag=1.16</code><span>安裝，並把 <code>image.tag</code> 設成 <code>1.16</code>，<b>覆蓋</b> <code>values.yaml</code> 裡的 <code>1.15</code>。巢狀的欄位用 <code>.</code> 連接。<span class="see">release 建立</span></span></div>
+  <div class="row"><code>kubectl rollout status …</code><span>等部署完成。<span class="see"><code>successfully rolled out</code></span></span></div>
+  <div class="row"><code>kubectl get deploy … -o jsonpath='{.spec.template.spec.containers[0].image}…'</code><span>取出實際的 image。<span class="see"><code>nginx:1.16</code></span></span></div>
+  <div class="row"><code>helm get values first-chart</code><span>看這個 release「你額外指定了哪些值」（沒指定的預設值不顯示）。<span class="see"><code>USER-SUPPLIED VALUES:</code> 後面是 <code>image:</code> 與 <code>tag: "1.16"</code></span></span></div>
+</div>
+<p><code>nginx:1.16</code> 與原文一致。<span class="src seen">已實測</span></p>
+<div class="box bad">
+  <span class="t"><code>values.yaml</code> 裡沒加引號的版本號，會被吃掉尾端的 0</span>
+  <p>小數字的版本號是個陷阱：<b><code>values.yaml</code> 寫 <code>tag: 1.20</code>（沒引號），Helm 把它當成數字 <code>1.2</code></b>，結果 image 變成 <code>nginx:1.2</code>，而不是 <code>nginx:1.20</code>。我實測：① <code>values.yaml</code> 寫 <code>tag: 1.20</code> → 渲染結果 <b><code>nginx:1.2</code></b>（錯）。② <code>values.yaml</code> 寫 <code>tag: "1.20"</code>（加雙引號）→ <b><code>nginx:1.20</code></b>（對）。③ 命令列 <code>--set image.tag=1.20</code> → <b><code>nginx:1.20</code></b>（對），<code>--set-string image.tag=1.20</code> 也是對的。所以<b>在 <code>values.yaml</code> 裡，版本號一律加雙引號</b>。原文的 <code>tag: 1.15</code> 剛好沒有尾端的 0，所以沒踩到。<span class="src seen">已實測</span></p>
+</div>
+<p>另外可以用 <code>--values</code>（可簡寫 <code>-f</code>）指定另一個 YAML 檔，<b>只覆蓋你寫的那幾個值</b>，沒寫的沿用 <code>values.yaml</code>：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm uninstall first-chart
+printf 'replicas: 2\n' &gt; prod-values.yaml
+helm install new-value-chart ./helm-demo --values prod-values.yaml
+kubectl rollout status deploy/new-value-chart-nginx-deploy --timeout=90s
+kubectl get deploy new-value-chart-nginx-deploy -o jsonpath='{.spec.replicas} {.spec.template.spec.containers[0].image}{"\n"}'
+helm get values new-value-chart</pre></div>
+<div class="explain">
+  <div class="row"><code>helm uninstall first-chart</code><span>先移除上一個，原因見下面的紅框。</span></div>
+  <div class="row"><code>printf 'replicas: 2\n' &gt; prod-values.yaml</code><span>寫一個只含 <code>replicas: 2</code> 的新檔案。</span></div>
+  <div class="row"><code>helm install new-value-chart ./helm-demo --values prod-values.yaml</code><span>用它覆蓋預設值安裝。</span></div>
+  <div class="row"><code>kubectl get deploy … -o jsonpath='{.spec.replicas} {…image}…'</code><span>同時取出副本數與 image。<span class="see"><b><code>2 nginx:1.15</code></b>：replicas 被覆蓋成 2，image 沒寫所以沿用 <code>values.yaml</code> 的 <code>1.15</code></span></span></div>
+  <div class="row"><code>helm get values new-value-chart</code><span>看你覆蓋了什麼。<span class="see">只有 <code>replicas: 2</code></span></span></div>
+</div>
+<p>結果 <code>2 nginx:1.15</code>，與原文說的「沒寫的沿用舊值」相符。<span class="src seen">已實測</span></p>
+<div class="box bad">
+  <span class="t">為什麼上面要先移除 first-chart？同一個 chart 裝兩份會失敗</span>
+  <p>這個範例 chart 的 <b>Service 名字寫死是 <code>nginx-deploy-svc</code></b>（沒有加 release 前綴）。<code>first-chart</code> 還在的時候再裝第二個 release，會直接失敗，錯誤訊息在下面。<span class="src seen">已實測</span></p>
+</div>
+<pre class="diagram">Error: INSTALLATION FAILED: unable to continue with install:
+Service "nginx-deploy-svc" in namespace "default" exists and cannot be imported
+into the current release: invalid ownership metadata; annotation validation error:
+key "meta.helm.sh/release-name" must equal "new-value-chart": current value is "first-chart"</pre>
+<p>意思是：這個 Service 已經屬於 <code>first-chart</code>，Helm 不允許另一個 release 接手。<b>失敗之後沒有留下任何殘留</b>：<code>helm list</code> 只有 <code>first-chart</code>，Deployment 也只有 <code>first-chart-nginx-deploy</code>。<span class="src seen">已實測</span></p>
+<p><b>怎麼避免：模板裡所有資源的名字都要帶 <code>{{ .Release.Name }}</code>。</b> 原文只改了 Deployment，沒改 Service，同時裝兩份時就會撞名。</p>
+<div class="box ok">
+  <span class="t">CKA 會用到這個</span>
+  <p><code>helm install --set key=value</code>、<code>--values 檔案</code>、<code>helm get values</code> 是考試最基本的 Helm 操作。<b>數字或版本號被吃掉小數點後面 0 的問題，用 <code>--set-string</code> 解決。</b></p>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm uninstall new-value-chart</pre></div>
+<div class="explain">
+  <div class="row"><code>helm uninstall new-value-chart</code><span>清掉，進下一節。<span class="see"><code>release "new-value-chart" uninstalled</code></span></span></div>
+</div>
+
+<h2 id="package"><span class="n">07</span>打包 chart：helm package</h2>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm package ./helm-demo
+ls -la helm-demo-0.1.0.tgz
+tar -tzf helm-demo-0.1.0.tgz</pre></div>
+<div class="explain">
+  <div class="row"><code>helm package ./helm-demo</code><span>把 chart 打包成 <code>.tgz</code> 檔，檔名是「chart 名-版本號」，版本號取自 <code>Chart.yaml</code>。<span class="see"><code>Successfully packaged chart and saved it to: …/helm-demo-0.1.0.tgz</code></span></span></div>
+  <div class="row"><code>ls -la helm-demo-0.1.0.tgz</code><span>確認檔案存在。<span class="see">一個約 14KB 的 <code>.tgz</code></span></span></div>
+  <div class="row"><code>tar -tzf helm-demo-0.1.0.tgz</code><span>列出壓縮檔裡有什麼（<code>-t</code> 列出、<code>-z</code> gzip、<code>-f</code> 指定檔案）。<span class="see"><b>共 33 個檔案，其中一大堆是 <code>helm-demo/.git/…</code></b>（見下面的黃框）</span></span></div>
+</div>
+<div class="box warn">
+  <span class="t">打包時，<code>.git</code> 資料夾被一起打進去了</span>
+  <p>我實測：因為 <code>helm-demo</code> 是 <code>git clone</code> 下來的，<b>預設會把 <code>.git/</code> 整個資料夾（含歷史紀錄）一起打包</b>。解法是在 chart 資料夾放一個 <b><code>.helmignore</code></b>（用法跟 <code>.gitignore</code> 一樣）。下面用 <code>printf</code> 寫入兩行（<code>.git/</code>、<code>.DS_Store</code>），重新打包後檔案數從 <b>33 個降到 6 個</b>（含 <code>.helmignore</code> 本身）。<span class="src seen">已實測</span></p>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>rm helm-demo-0.1.0.tgz
+printf '.git/\n.DS_Store\n' &gt; helm-demo/.helmignore
+helm package ./helm-demo
+tar -tzf helm-demo-0.1.0.tgz</pre></div>
+<div class="explain">
+  <div class="row"><code>rm helm-demo-0.1.0.tgz</code><span>先刪掉剛才含 <code>.git</code> 的壓縮檔。</span></div>
+  <div class="row"><code>printf '.git/\n.DS_Store\n' &gt; helm-demo/.helmignore</code><span>建立 <code>.helmignore</code>，列出打包時要排除的東西。</span></div>
+  <div class="row"><code>helm package ./helm-demo</code><span>重新打包。<span class="see"><code>Successfully packaged chart…</code></span></span></div>
+  <div class="row"><code>tar -tzf helm-demo-0.1.0.tgz</code><span>再看內容。<span class="see">只剩 <code>Chart.yaml</code>、<code>values.yaml</code>、<code>templates/…</code> 與 <code>.helmignore</code> 本身</span></span></div>
+</div>
+<p>這個 <code>.tgz</code> 就是可以傳給別人的 chart 檔。<span class="src seen">已實測</span></p>
+
+<h2 id="repo"><span class="n">08</span>chart 倉庫（repository）：自己做一個、加進來、安裝</h2>
+<p>原文用 <b>GitLab</b> 建 repository（需要 GitLab 帳號與 CI 設定）。<b>repository 的本質很簡單：一個網站，放著 <code>.tgz</code> 與一份 <code>index.yaml</code>（記錄有哪些 chart）。</b> 我們不用 GitLab，改在本機用 Python 內建的簡易 HTTP 伺服器做一個，等於實測同樣的 <code>helm repo</code> 指令。</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>mkdir -p repo
+cp helm-demo-0.1.0.tgz repo/
+cd repo
+helm repo index .
+ls
+cat index.yaml</pre></div>
+<div class="explain">
+  <div class="row"><code>mkdir -p repo</code><span>建一個放 repo 內容的資料夾。</span></div>
+  <div class="row"><code>cp helm-demo-0.1.0.tgz repo/</code><span>把剛打包的 chart 放進去。</span></div>
+  <div class="row"><code>helm repo index .</code><span><b>為這個資料夾產生 <code>index.yaml</code></b>：掃描裡面所有 <code>.tgz</code>，記錄每個 chart 的名字、版本、描述與下載位置。</span></div>
+  <div class="row"><code>ls</code><span>看資料夾。<span class="see"><code>helm-demo-0.1.0.tgz</code>、<code>index.yaml</code></span></span></div>
+  <div class="row"><code>cat index.yaml</code><span>看索引。<span class="see"><code>entries:</code> 底下有 <code>helm-demo</code>，內含 <code>version: 0.1.0</code>、<code>description: helm demo from day 11</code>、<code>digest: …</code>、<code>urls: - helm-demo-0.1.0.tgz</code></span></span></div>
+</div>
+<p><code>digest</code>（檢查碼）與 <code>created</code> 時間每次不同，不用對。<span class="src seen">已實測</span></p>
+<div class="box warn">
+  <span class="t">以下的伺服器會佔住這個視窗</span>
+  <p><code>python3 -m http.server</code> 會一直跑著提供檔案，<b>所以要另開一個終端機視窗（terminal B）來執行後面的 helm 指令</b>。做完之後回到這個視窗按 <code>Ctrl+C</code> 結束。</p>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal A（在 repo 資料夾裡）</span>python3 -m http.server 8879 --bind 127.0.0.1</pre></div>
+<div class="explain">
+  <div class="row"><code>python3 -m http.server 8879 --bind 127.0.0.1</code><span>用 Python 內建功能把目前資料夾當網站提供：port 8879，只允許本機連（<code>127.0.0.1</code>）。<span class="see"><code>Serving HTTP on 127.0.0.1 port 8879 …</code>；之後每次有人下載會多印一行 <code>GET /index.yaml</code></span></span></div>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal B（另開一個視窗）</span>helm repo add my-repo http://127.0.0.1:8879
+helm repo list
+helm repo update
+helm search repo helm-demo
+helm search repo nosuchthing
+helm show values my-repo/helm-demo</pre></div>
+<div class="explain">
+  <div class="row"><code>helm repo add my-repo http://127.0.0.1:8879</code><span>把這個 repo 加進 Helm，取名 <code>my-repo</code>。<span class="see"><code>"my-repo" has been added to your repositories</code></span></span></div>
+  <div class="row"><code>helm repo list</code><span>列出已加入的 repo。<span class="see"><code>my-repo   http://127.0.0.1:8879</code></span></span></div>
+  <div class="row"><code>helm repo update</code><span>重新下載所有 repo 的最新索引（<b>repo 有新 chart 時要先做</b>，像 <code>apt update</code>）。<span class="see"><code>Successfully got an update from the "my-repo" chart repository</code>、<code>Update Complete. ⎈Happy Helming!⎈</code></span></span></div>
+  <div class="row"><code>helm search repo helm-demo</code><span>在<b>已加入的 repo</b> 裡用關鍵字搜尋 chart。<span class="see"><code>my-repo/helm-demo   0.1.0   1.0.0   helm demo from day 11</code></span></span></div>
+  <div class="row"><code>helm search repo nosuchthing</code><span>搜尋一個不存在的字。<span class="see"><code>No results found</code></span></span></div>
+  <div class="row"><code>helm show values my-repo/helm-demo</code><span><b>安裝前</b>先看這個 chart 的預設 <code>values.yaml</code>。<span class="see"><code>replicas: 1</code>、<code>image.repository: nginx</code>、<code>image.tag: 1.15</code>（<code>replicas</code> 是 1，因為 §05 的升級步驟把 <code>values.yaml</code> 改成 1 了；你照著做也會是 1）</span></span></div>
+</div>
+<p>同一個畫面裡，terminal A 會多出幾行 <code>"GET /index.yaml HTTP/1.1" 200 -</code>，表示 Helm 真的是從這個伺服器抓索引。<span class="src seen">已實測</span></p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal B</span>helm install my-release my-repo/helm-demo -n test-helm-demo --create-namespace
+kubectl -n test-helm-demo rollout status deploy/my-release-nginx-deploy --timeout=120s
+helm list
+helm list -n test-helm-demo
+kubectl get all -n test-helm-demo</pre></div>
+<div class="explain">
+  <div class="row"><code>helm install my-release my-repo/helm-demo -n test-helm-demo --create-namespace</code><span>從 repo 安裝，格式 <code>repo名/chart名</code>。<code>-n</code> 指定要裝到哪個 namespace，<code>--create-namespace</code> 讓 Helm 在不存在時順便建立。<span class="see"><code>NAME: my-release</code>、<code>NAMESPACE: test-helm-demo</code>、<code>STATUS: deployed</code></span></span></div>
+  <div class="row"><code>kubectl -n test-helm-demo rollout status …</code><span>等部署完成。<span class="see"><code>successfully rolled out</code></span></span></div>
+  <div class="row"><code>helm list</code><span>看<b>預設 namespace</b> 的 release。<span class="see"><b>空的</b>（只有表頭）</span></span></div>
+  <div class="row"><code>helm list -n test-helm-demo</code><span>看指定 namespace 的 release。<span class="see"><code>my-release  test-helm-demo  1  …  deployed</code></span></span></div>
+  <div class="row"><code>kubectl get all -n test-helm-demo</code><span>看那個 namespace 裡建出來的東西。<span class="see">Pod、Service <code>nginx-deploy-svc</code>、Deployment <code>my-release-nginx-deploy</code>、ReplicaSet</span></span></div>
+</div>
+<div class="box">
+  <span class="t"><code>helm list</code> 沒看到 release？先看 namespace</span>
+  <p><code>helm list</code> 跟 <code>kubectl get</code> 一樣，<b>預設只看 <code>default</code> namespace</b>。這個 release 裝在 <code>test-helm-demo</code>，所以 <code>helm list</code> 是空的，要加 <code>-n</code> 或 <code>-A</code>（所有 namespace）。這個坑跟 Namespace 那篇是同一個。我實測 <code>helm list</code> 空、<code>helm list -n test-helm-demo</code> 看得到。<span class="src seen">已實測</span></p>
+</div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal B</span>helm uninstall my-release -n test-helm-demo
+helm repo remove my-repo
+helm repo list
+kubectl get ns test-helm-demo</pre></div>
+<div class="explain">
+  <div class="row"><code>helm uninstall my-release -n test-helm-demo</code><span>移除 release（要寫它所在的 namespace）。<span class="see"><code>release "my-release" uninstalled</code></span></span></div>
+  <div class="row"><code>helm repo remove my-repo</code><span>把 repo 從 Helm 移除。<span class="see"><code>"my-repo" has been removed from your repositories</code></span></span></div>
+  <div class="row"><code>helm repo list</code><span>確認。<span class="see"><code>no repositories to show</code></span></span></div>
+  <div class="row"><code>kubectl get ns test-helm-demo</code><span>看 namespace 還在不在。<span class="see"><b>還在</b>（<code>Active</code>）：<code>helm uninstall</code> 只刪 release 的東西，不刪 <code>--create-namespace</code> 建的 namespace</span></span></div>
+</div>
+<p>namespace 要自己刪：<code>kubectl delete ns test-helm-demo</code>。然後回 terminal A 按 <code>Ctrl+C</code> 結束 HTTP 伺服器。<span class="src seen">已實測</span></p>
+<p>原文的 <code>.gitlab-ci.yml</code> 與 GitLab Package Registry 那段，<b>需要 GitLab 帳號與存取 token，我手上沒有，所以沒有實際上傳</b>，不能說我驗證過。我能確認的只有兩件事：第一，<code>gitlab.com</code> 的 Helm 套件 API 網址 <code>…/api/v4/projects/&lt;project-id&gt;/packages/helm/…</code> 會要求驗證（我不帶憑證連線，得到 <code>401</code>）；第二，GitLab 官方文件（docs.gitlab.com 的 Helm chart registry 頁）寫的上傳語法是 <code>curl --request POST --form 'chart=@檔名.tgz' --user &lt;使用者&gt;:&lt;token&gt; …/api/v4/projects/&lt;project-id&gt;/packages/helm/api/&lt;channel&gt;/charts</code>，加入 repo 的語法是 <code>helm repo add --username &lt;使用者&gt; --password &lt;token&gt; 名字 …/api/v4/projects/&lt;project-id&gt;/packages/helm/&lt;channel&gt;</code>，與原文的 <code>stable</code> channel 寫法一致。<b>這一整段請當成「對照官方文件讀過」，不是「我跑過」。</b> 上面的本機版本驗證了同一組 Helm 指令（<code>package</code>、<code>repo index</code>、<code>repo add/update/search</code>、<code>install</code>），差別只在檔案放在哪、要不要帶帳密。<span class="src doc">官方文件</span></p>
+<p>原文最後有兩個提醒，我都實測了：</p>
+<div class="tbl"><table>
+<tr><th>情況</th><th>我實測的結果</th></tr>
+<tr><td>repo 資料夾新增了一個 chart，但<b>沒重跑 <code>helm repo index</code></b></td><td><code>helm repo update</code> 之後 <code>helm search repo</code> 搜不到新 chart（<code>No results found</code>）；重跑 <code>helm repo index .</code> 並再 <code>update</code> 才搜得到</td></tr>
+<tr><td>改了 chart 內容、<b>沒改 <code>Chart.yaml</code> 的 <code>version</code></b>，重新打包成同名檔</td><td><code>.tgz</code> 的內容被覆蓋，<code>helm search repo --versions</code> 仍然只有一筆 <code>0.1.0</code>，看不出內容變了</td></tr>
+<tr><td>把 <code>version</code> 改成 <code>0.2.0</code> 再打包、重跑 <code>helm repo index</code></td><td><code>helm search repo helm-demo --versions</code> 出現 <code>0.2.0</code> 與 <code>0.1.0</code> 兩筆</td></tr>
+</table></div>
+<p>所以：<b>加了新 chart 要重跑 <code>helm repo index</code>；內容有改就要改 <code>Chart.yaml</code> 的 <code>version</code></b>，不然別人拿到的版本號一樣，卻是不同內容。另外我也試過：<code>index.yaml</code> 裡記的檢查碼（<code>digest</code>）與實際 <code>.tgz</code> 不一致時，<b>一般的 <code>helm install</code> 照樣成功、沒有擋下來</b>（沒有加 <code>--verify</code>），實際裝到的是新檔案的內容。所以不要靠 Helm 幫你發現這種不一致。<span class="src seen">已實測</span></p>
+<h3>公開的 repository：Artifact Hub</h3>
+<p>原文也提到 <b>Artifact Hub</b>（artifacthub.io）：一個搜尋公開 chart 的網站，找到後頁面會告訴你 <code>helm repo add</code> 的網址。我用 <code>podinfo</code> 這個小型的公開 chart 驗證了真實的公開 repo 也一樣能用：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm repo add podinfo https://stefanprodan.github.io/podinfo
+helm repo update
+helm search repo podinfo
+helm show values podinfo/podinfo | head -10
+helm install demo podinfo/podinfo -n pod-demo --create-namespace --set replicaCount=1
+kubectl -n pod-demo rollout status deploy/demo-podinfo --timeout=180s
+helm list -n pod-demo</pre></div>
+<div class="explain">
+  <div class="row"><code>helm repo add podinfo https://stefanprodan.github.io/podinfo</code><span>加入一個公開 repo。<span class="see"><code>"podinfo" has been added to your repositories</code></span></span></div>
+  <div class="row"><code>helm repo update</code><span>更新索引。<span class="see"><code>Update Complete. ⎈Happy Helming!⎈</code></span></span></div>
+  <div class="row"><code>helm search repo podinfo</code><span>搜尋。<span class="see"><code>podinfo/podinfo   7.0.0   7.0.0   Podinfo Helm chart for Kubernetes</code></span></span></div>
+  <div class="row"><code>helm show values podinfo/podinfo | head -10</code><span>安裝前先看預設參數的前 10 行。<span class="see">第一行 <code># Default values for podinfo.</code>，往下有 <code>replicaCount: 1</code> 等</span></span></div>
+  <div class="row"><code>helm install demo podinfo/podinfo -n pod-demo --create-namespace --set replicaCount=1</code><span>從公開 repo 安裝，release 叫 <code>demo</code>，裝到 <code>pod-demo</code> namespace（不存在就建）。<span class="see"><code>STATUS: deployed</code></span></span></div>
+  <div class="row"><code>kubectl -n pod-demo rollout status deploy/demo-podinfo --timeout=180s</code><span>等部署完成。<span class="see"><code>successfully rolled out</code></span></span></div>
+  <div class="row"><code>helm list -n pod-demo</code><span>看這個 namespace 的 release。<span class="see"><code>demo  pod-demo  1  …  deployed  podinfo-7.0.0  7.0.0</code></span></span></div>
+</div>
+<p>我實際從公開 repo 安裝了 <code>podinfo</code>，Pod 是 <code>1/1 Running</code>，Service 是 <code>ClusterIP</code>。版本號（<code>7.0.0</code>）會隨時間變動，不用對。<span class="src seen">已實測</span></p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm uninstall demo -n pod-demo
+kubectl delete ns pod-demo
+helm repo remove podinfo</pre></div>
+<div class="explain">
+  <div class="row"><code>helm uninstall demo -n pod-demo</code><span>移除 release。<span class="see"><code>release "demo" uninstalled</code></span></span></div>
+  <div class="row"><code>kubectl delete ns pod-demo</code><span>刪掉 <code>--create-namespace</code> 建的 namespace（<code>helm uninstall</code> 不會刪它）。<span class="see"><code>namespace "pod-demo" deleted</code></span></span></div>
+  <div class="row"><code>helm repo remove podinfo</code><span>用完移除 repo。<span class="see"><code>"podinfo" has been removed from your repositories</code></span></span></div>
+</div>
+
+<h2 id="diff"><span class="n">09</span>helm diff：比較兩個版本（需要外掛）</h2>
+<p>原文有一行 <code>helm diff revision first-chart 2 3</code> 用來比較兩個 revision 的差異。<b>這不是 Helm 內建指令</b>，我實測直接下會得到：</p>
+<pre class="diagram">Error: unknown command "diff" for "helm"</pre>
+<p><code>helm --help</code> 列出的內建指令（<code>install</code>、<code>upgrade</code>、<code>rollback</code>、<code>history</code>、<code>lint</code>、<code>template</code>、<code>package</code>、<code>repo</code>、<code>search</code>、<code>show</code>、<code>get</code>、<code>list</code>、<code>status</code>…）裡沒有 <code>diff</code>。它來自一個<b>外掛（plugin）</b>。在 Helm 4 上安裝要多加 <code>--verify=false</code>：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm plugin install https://github.com/databus23/helm-diff --verify=false
+helm plugin list</pre></div>
+<div class="explain">
+  <div class="row"><code>helm plugin install https://github.com/databus23/helm-diff --verify=false</code><span>安裝 <code>helm-diff</code> 外掛。<b>Helm 4 預設要求外掛有簽章驗證</b>，這個外掛沒提供，所以要用 <code>--verify=false</code> 跳過；這等於相信這個來源，<b>只裝你信任的外掛</b>。<span class="see"><code>Installed plugin: diff</code></span></span></div>
+  <div class="row"><code>helm plugin list</code><span>列出已安裝外掛。<span class="see"><code>diff   3.15.16   cli/v1   legacy …</code></span></span></div>
+</div>
+<p>不加 <code>--verify=false</code> 時我得到 <code>Error: plugin source does not support verification. Use --verify=false to skip verification</code>。<span class="src seen">已實測</span></p>
+<p>比較需要至少 2 個 revision，我們先製造一段歷史（升級再退回），再比較：</p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm install first-chart ./helm-demo
+sed -i '' 's/^replicas: 1/replicas: 2/' helm-demo/values.yaml
+helm upgrade first-chart ./helm-demo
+helm rollback first-chart 1
+helm history first-chart
+helm diff revision first-chart 2 3</pre></div>
+<div class="explain">
+  <div class="row"><code>helm install first-chart ./helm-demo</code><span>裝（revision 1）。目前 <code>values.yaml</code> 是 <code>replicas: 1</code>。</span></div>
+  <div class="row"><code>sed -i '' 's/^replicas: 1/replicas: 2/' helm-demo/values.yaml</code><span>把 <code>values.yaml</code> 改成 <code>replicas: 2</code>。</span></div>
+  <div class="row"><code>helm upgrade first-chart ./helm-demo</code><span>升級（revision 2：<code>replicas: 2</code>）。</span></div>
+  <div class="row"><code>helm rollback first-chart 1</code><span>退回 revision 1（產生 revision 3：<code>replicas: 1</code>）。</span></div>
+  <div class="row"><code>helm history first-chart</code><span>確認有三筆。<span class="see">Install complete / Upgrade complete / Rollback to 1</span></span></div>
+  <div class="row"><code>helm diff revision first-chart 2 3</code><span>比較 revision 2 與 3 的差異。<span class="see"><code>default, first-chart-nginx-deploy, Deployment (apps) has changed:</code>，並用 <code>-</code> 與 <code>+</code> 標出變化</span></span></div>
+</div>
+<pre class="diagram">default, first-chart-nginx-deploy, Deployment (apps) has changed:
+  ...
+  spec:
+-   replicas: 2
++   replicas: 1</pre>
+<p><code>-</code> 開頭是 revision 2 的內容，<code>+</code> 是 revision 3 的，只有 <code>replicas</code> 不同，一目了然。<span class="src seen">已實測</span></p>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm uninstall first-chart</pre></div>
+<div class="explain">
+  <div class="row"><code>helm uninstall first-chart</code><span>清掉。</span></div>
+</div>
+<div class="box ok">
+  <span class="t">CKA 會用到這個</span>
+  <p><b>Helm 與 Kustomize 在 CKA 大綱裡。</b> 我查了 Linux Foundation 的 CKA 官方頁面，「Cluster Architecture, Installation &amp; Configuration」（佔 25%）底下有一條 <b><code>Use Helm and Kustomize to install cluster components</code></b>。考試環境裡有沒有裝 <code>helm-diff</code> 外掛我無法確定，<b>不要依賴它</b>；<code>helm template</code>、<code>helm get values</code>、<code>helm history</code> 這些內建指令才靠得住。<span class="src doc">官方文件</span></p>
+</div>
+
+<h2 id="pit"><span class="n">10</span>原文的錯誤與版本差異</h2>
+<div class="tbl"><table>
+<tr><th>原文</th><th>問題</th><th>怎麼辦</th></tr>
+<tr><td>Helm 版本 <code>v3.15.4</code></td><td>現在是 Helm 4（我實測 v4.3.2）；多數指令相同</td><td>照本頁指令</td></tr>
+<tr><td><code>apt-get install helm</code>（Debian/Ubuntu）</td><td>Mac 不能用</td><td><code>brew install helm</code></td></tr>
+<tr><td>目錄圖裡有 <code>charts/</code> 資料夾</td><td>clone 下來的 repo 沒有（Git 不追蹤空資料夾）</td><td>不影響，沒用到就不需要</td></tr>
+<tr><td>clone 下來的 chart 直接 <code>helm lint</code></td><td>原 repo 的模板還是寫死的版本，<code>values.yaml</code> 的值沒被用到</td><td>本頁 §04 先改模板</td></tr>
+<tr><td><code>helm install --dry-run</code></td><td>Helm 4 要寫 <code>--dry-run=client</code>，只寫會印 deprecated 警告</td><td>寫完整</td></tr>
+<tr><td>安裝輸出少了 <code>DESCRIPTION</code></td><td>Helm 4 的輸出多了一行 <code>DESCRIPTION: Install complete</code></td><td>不影響</td></tr>
+<tr><td><code>helm diff revision …</code></td><td>不是內建指令，要先裝 <code>helm-diff</code> 外掛；Helm 4 還要 <code>--verify=false</code></td><td>見 §09</td></tr>
+<tr><td>範例 chart 的 Service 名字寫死</td><td>同一個 chart 裝兩份會撞名失敗（<code>invalid ownership metadata</code>）</td><td>模板裡所有資源名字都加 <code>{{ .Release.Name }}</code></td></tr>
+<tr><td><code>values.yaml</code> 裡 <code>tag: 1.15</code></td><td>碰巧沒問題；若寫 <code>tag: 1.20</code>（沒引號）會變成 <code>1.2</code></td><td>版本號加雙引號，或用 <code>--set-string</code></td></tr>
+<tr><td><code>helm package</code> 後的內容</td><td>從 <code>git clone</code> 來的 chart，<code>.git</code> 會被一起打包</td><td>加 <code>.helmignore</code></td></tr>
+<tr><td><code>helm repo add my-repo https://gitlab.com/…</code>（GitLab）</td><td>需要 GitLab 帳號與 token，我沒有上傳過；只對照官方文件確認語法</td><td>本頁用本機 HTTP 伺服器實測同樣的 Helm 指令</td></tr>
+<tr><td><code>/root/helm-demo-0.1.0.tgz</code></td><td>路徑是原作者機器上的</td><td>以你自己終端機印出的為準</td></tr>
+</table></div>
+
+<h2 id="review"><span class="n">11</span>總複習：所有指令</h2>
+<div class="tbl review"><table>
+<tr><th>指令</th><th>做什麼</th><th>回到</th></tr>
+<tr><th colspan="3">取得與檢查 chart</th></tr>
+<tr><td><code>helm version</code></td><td>確認 Helm 版本</td><td><a href="#install">§02</a></td></tr>
+<tr><td><code>helm create 名字</code></td><td>產生一個 chart 骨架</td><td><a href="#chart">§03</a></td></tr>
+<tr><td><code>helm lint .</code></td><td>檢查當前資料夾 chart 的語法</td><td><a href="#template">§04</a></td></tr>
+<tr><td><code>helm template .</code></td><td>把 values 代入模板、印出結果（不安裝）</td><td><a href="#template">§04</a></td></tr>
+<tr><td><code>helm show values repo名/chart名</code></td><td>安裝前看 chart 的預設 values</td><td><a href="#repo">§08</a></td></tr>
+<tr><th colspan="3">安裝、升級、退回、移除</th></tr>
+<tr><td><code>helm install release名 chart路徑</code></td><td>安裝一個 chart，成為一個 release</td><td><a href="#run">§05</a></td></tr>
+<tr><td><code>helm install … --dry-run=client</code></td><td>模擬安裝，不真的建立</td><td><a href="#run">§05</a></td></tr>
+<tr><td><code>helm install … --set key=value</code></td><td>安裝時覆蓋單一參數</td><td><a href="#values">§06</a></td></tr>
+<tr><td><code>helm install … --set-string key=1.20</code></td><td>強制當字串（避免 <code>1.20</code> 變 <code>1.2</code>）</td><td><a href="#values">§06</a></td></tr>
+<tr><td><code>helm install … --values 檔案.yaml</code></td><td>安裝時用另一個檔案覆蓋參數</td><td><a href="#values">§06</a></td></tr>
+<tr><td><code>helm install … -n 名字 --create-namespace</code></td><td>指定 namespace，不存在就建立</td><td><a href="#repo">§08</a></td></tr>
+<tr><td><code>helm upgrade release名 chart路徑</code></td><td>用新的 chart 或 values 升級</td><td><a href="#run">§05</a></td></tr>
+<tr><td><code>helm rollback release名 版本號</code></td><td>退回到指定版本（會產生新 revision）</td><td><a href="#run">§05</a></td></tr>
+<tr><td><code>helm uninstall release名 [-n 名字]</code></td><td>移除 release（不會刪 namespace）</td><td><a href="#run">§05</a> <a href="#repo">§08</a></td></tr>
+<tr><th colspan="3">查看狀態</th></tr>
+<tr><td><code>helm list [-n 名字|-A]</code></td><td>列出 release（預設只看 default namespace）</td><td><a href="#run">§05</a> <a href="#repo">§08</a></td></tr>
+<tr><td><code>helm history release名</code></td><td>看 release 的歷史</td><td><a href="#run">§05</a></td></tr>
+<tr><td><code>helm get values release名</code></td><td>看你覆蓋了哪些參數</td><td><a href="#values">§06</a></td></tr>
+<tr><td><code>helm status release名</code></td><td>看 release 目前狀態</td><td><a href="#run">§05</a></td></tr>
+<tr><td><code>helm diff revision release名 版本A 版本B</code></td><td>比較兩個版本（需要 <code>helm-diff</code> 外掛）</td><td><a href="#diff">§09</a></td></tr>
+<tr><th colspan="3">打包與 repository</th></tr>
+<tr><td><code>helm package chart路徑</code></td><td>打包成 <code>.tgz</code>（記得先放 <code>.helmignore</code>）</td><td><a href="#package">§07</a></td></tr>
+<tr><td><code>helm repo index .</code></td><td>為資料夾裡的 <code>.tgz</code> 產生 <code>index.yaml</code></td><td><a href="#repo">§08</a></td></tr>
+<tr><td><code>helm repo add 名字 網址</code></td><td>加入一個 repo</td><td><a href="#repo">§08</a></td></tr>
+<tr><td><code>helm repo list</code></td><td>列出已加入的 repo</td><td><a href="#repo">§08</a></td></tr>
+<tr><td><code>helm repo update</code></td><td>更新所有 repo 的索引</td><td><a href="#repo">§08</a></td></tr>
+<tr><td><code>helm repo remove 名字</code></td><td>移除 repo</td><td><a href="#repo">§08</a></td></tr>
+<tr><td><code>helm search repo 關鍵字</code></td><td>在已加入的 repo 裡搜尋 chart</td><td><a href="#repo">§08</a></td></tr>
+<tr><td><code>helm plugin install 網址 --verify=false</code></td><td>安裝外掛（只裝信任的來源）</td><td><a href="#diff">§09</a></td></tr>
+</table></div>
+<h3>Helm 與 kubectl 對照</h3>
+<div class="tbl"><table>
+<tr><th>做什麼</th><th>kubectl（Deployment）</th><th>Helm</th></tr>
+<tr><td>建立</td><td><code>kubectl apply -f</code></td><td><code>helm install</code></td></tr>
+<tr><td>更新</td><td><code>kubectl apply -f</code>／<code>set image</code></td><td><code>helm upgrade</code></td></tr>
+<tr><td>看歷史</td><td><code>kubectl rollout history</code></td><td><code>helm history</code></td></tr>
+<tr><td>退回</td><td><code>kubectl rollout undo</code>（舊 revision 被搬到最新編號）</td><td><code>helm rollback</code>（新增一筆 revision）</td></tr>
+<tr><td>刪除</td><td><code>kubectl delete -f</code></td><td><code>helm uninstall</code></td></tr>
+<tr><td>預覽</td><td><code>--dry-run=client -o yaml</code></td><td><code>helm template</code>、<code>--dry-run=client</code></td></tr>
+</table></div>
+
+<div class="pager">
+  <a href="day10-kubectl-tips.html">← 上一篇：kubectl 指令彙整、edit、replace、patch</a>
+  <span class="off">下一篇：尚未撰寫 →</span>
+</div>
+
+</div>
+<script>
+document.querySelectorAll(".cmd button").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var pre = b.parentNode.querySelector("pre");
+    var clone = pre.cloneNode(true);
+    var cap = clone.querySelector(".cap"); if (cap) cap.remove();
+    var text = clone.textContent;
+    function done() { b.textContent = "已複製"; setTimeout(function () { b.textContent = "複製"; }, 1200); }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
+  });
+});
+</script>
+</body>
+</html>
