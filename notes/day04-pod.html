@@ -260,6 +260,11 @@ spec:
   <div class="row"><code>- image: busybox<br>  name: busybox<br>  command: ["sleep", "300"]</code><span><b>新加的第二個 container</b>。<code>command</code> 是它啟動後要執行的指令；不加的話 busybox 會馬上結束。</span></div>
 </div>
 <p>為了簡短，我拿掉了 kubectl 自動產生的 <code>resources: {}</code>、<code>dnsPolicy</code>、<code>restartPolicy</code>、<code>status: {}</code>。這些有預設值，拿掉不影響，我實測過能正常建立。 <span class="src seen">已實測</span></p>
+<div class="box warn">
+  <span class="t">這個 Pod 不會一直是 2/2：<code>sleep 300</code> 睡完會結束</span>
+  <p>busybox 睡完 300 秒就<b>正常結束</b>（exit code 0），Pod 預設 <code>restartPolicy: Always</code>，所以 kubelet 會把它重啟；重啟間隔會越拉越長。你放一陣子再看，會依序看到 <code>2/2 Running</code> → <code>1/2 NotReady</code>（那一瞬間 busybox 已結束、還沒重啟）→ 重啟次數 <code>RESTARTS</code> 增加 → 最後 <code>1/2 CrashLoopBackOff</code>（只是「重啟太頻繁，等待中」的狀態名，<b>不代表程式壞掉</b>，要看 <code>kubectl describe pod</code> 的 <code>Last State</code>：<code>Reason: Completed</code>、<code>Exit Code: 0</code> 就是睡完正常結束）。nginx 那個 container 全程 <code>Running</code>、<code>RESTARTS 0</code>。</p>
+  <p>我為了不用等 5 分鐘，把 <code>sleep 300</code> 縮成 <code>sleep 25</code> 實測：約 40 秒時 <code>RESTARTS</code> 變 1，約 70 秒時看到 <code>1/2 NotReady</code>，之後 <code>RESTARTS</code> 繼續往上加；另外我看過一個照本頁原樣（<code>sleep 300</code>）放了約 165 分鐘的同款 Pod：<code>1/2 CrashLoopBackOff</code>、RESTARTS 4，<code>Last State</code> 是 <code>Completed</code>、<code>exitCode 0</code>，與上面的機制一致（RESTARTS 只有 4，比「每 5 分鐘一輪」少，原因我沒查）。想讓它一直維持 <code>2/2</code>，把 command 改成 <code>["sleep", "infinity"]</code>：我實測 busybox 接受這個寫法，30 秒後 <code>2/2 Running</code>、RESTARTS 0（我只觀察了 30 秒，沒有放更久）。 <span class="src seen">已實測</span></p>
+</div>
 
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl apply -f multi-container-pod.yaml
 kubectl get pod multi-container-pod</pre></div>
@@ -303,6 +308,12 @@ kubectl exec -it busybox -- /bin/sh</pre></div>
 </div>
 <p>實測：第一個指令印出 <code>hello</code>；進 shell 後 <code>hostname</code> 印出 <code>busybox</code>（container 的 hostname 就是 Pod 名）。 <span class="src seen">已實測</span></p>
 <div class="box warn">
+  <span class="t"><code>exec</code> 第一個參數是 <b>Pod 名</b>，不是 container 名</span>
+  <p>上面的 <code>busybox</code> 是 §04 用 <code>kubectl run busybox</code> 建的<b>那個 Pod</b>。如果你沒做 §04、或已經刪掉，會得到 <code>Error from server (NotFound): pods "busybox" not found</code>。要小心的是：§05 的 <code>multi-container-pod</code> 裡<b>也有一個叫 <code>busybox</code> 的 container</b>，但那是 container 名，不是 Pod 名。對那個 Pod 要這樣寫：</p>
+  <p><code>kubectl exec multi-container-pod -c busybox -- echo hello</code>（印出 <code>hello</code>）<br><code>kubectl exec multi-container-pod -- echo hello</code>（不加 <code>-c</code>，先印 <code>Defaulted container "nginx" out of: nginx, busybox</code> 再印 <code>hello</code>，挑的是第一個 container）</p>
+  <p>另外 <code>kubectl delete pod busybox</code> 也是 Pod 名，沒有這個 Pod 時同樣 <code>NotFound</code>。以上四個結果我都實測過。注意 <code>exec</code> 只能進<b>正在執行</b>的 container；上一個框說的 busybox 重啟等待期間進不去（我沒實測那種狀態下的確切錯誤訊息）。 <span class="src seen">已實測</span></p>
+</div>
+<div class="box warn">
   <span class="t">exec 的 <code>--</code> 不能省</span>
   <p><code>--</code> 是用來分隔「kubectl 的選項」和「要在 container 裡執行的指令」。沒有它，指令裡的 <code>-c</code>、<code>-it</code> 這類字會被 kubectl 搶去解讀。</p>
 </div>
@@ -338,7 +349,7 @@ pod "multi-container-pod" force deleted from default namespace</pre>
 </table></div>
 
 <h3>實驗 1：故意打錯 image 名稱</h3>
-<p>先清掉前面的 nginx，再用一個不存在的 image 建 Pod：</p>
+<p>先清掉前面的 nginx，再用一個不存在的 image 建 Pod。<b>注意：<code>apply</code>／<code>run</code> 只檢查格式與欄位，不會去確認 image 是否存在</b>，image 名字打錯一樣會顯示 <code>created</code>，要等 kubelet 真的去拉 image 時才失敗，所以錯誤出現在 Pod 的 STATUS 與 <code>describe</code> 的 Events，不是在指令的輸出。</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete pod nginx
 kubectl run nginx --image nginxxx
 kubectl get pod nginx</pre></div>
