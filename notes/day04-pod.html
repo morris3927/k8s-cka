@@ -49,7 +49,7 @@
 
 <div class="box ok">
   <span class="t">這一頁怎麼來的</span>
-  <p>這頁的每個指令，我都在一個全新的 kind 叢集（K8s v1.37.0）上<b>實際跑過</b>，「看到：」是真實輸出。跟你螢幕不一樣的地方，通常是名稱、IP、時間這類每次都不同的值；其他不一樣就是問題，貼給我看。標示 <span class="src seen">已實測</span> 的是我跑過的；<span class="src">我的補充</span> 是說明，沒有另外驗證。</p>
+  <p>每個「看到：」都是在全新的 kind 叢集上實際跑出來的。名稱、IP、時間每次不同；其他不一樣就是有問題，貼給我看。</p>
 </div>
 
 <!-- 1 -->
@@ -65,8 +65,7 @@ kubectl get nodes</pre></div>
 </div>
 <div class="box bad">
   <span class="t">如果沒有叢集，或 current-context 是空的</span>
-  <p>我檢查你的 Mac 時，發現之前的 <code>multi</code> 叢集已經不在了，<code>~/.kube/config</code> 也只剩一個空殼。可能是 Docker 重啟或叢集被刪掉。這時 kubectl 會報 <code>current-context is not set</code> 或 <code>connection refused … localhost:8080</code>，因為它不知道要連哪裡。</p>
-  <p>重建一個就好。這篇只需要單 Node，十幾秒就能建好：</p>
+  <p>沒有叢集時，kubectl 會報 <code>current-context is not set</code> 或 <code>connection refused</code>，因為它不知道要連哪裡。重建一個：</p>
 </div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kind create cluster --name practice
 kubectl get nodes</pre></div>
@@ -74,7 +73,7 @@ kubectl get nodes</pre></div>
   <div class="row"><code>kind create cluster --name practice</code><span>建一個叫 <code>practice</code> 的單 Node 叢集。 <span class="see">看到：最後有 <code>Set kubectl context to "kind-practice"</code></span></span></div>
   <div class="row"><code>kubectl get nodes</code><span>確認 Node 起來了。 <span class="see">看到：<code>practice-control-plane</code> 是 <code>Ready</code></span></span></div>
 </div>
-<p>實測建單 Node 叢集大約 <b>10 秒</b>（image 已經下載過的情況）。 <span class="src seen">已實測</span></p>
+<p>單 Node 叢集約 10 秒建好（image 已下載過時）。</p>
 
 <h3>建一個練習資料夾</h3>
 <p>這篇會建好幾份 YAML，先放在同一個地方，才不會散落：</p>
@@ -119,7 +118,7 @@ EOF</pre></div>
 <div class="explain">
   <div class="row"><code>cat &gt; simple-pod.yaml &lt;&lt;'EOF'<br>…<br>EOF</code><span>把 <code>EOF</code> 兩行之間的文字寫進 <code>simple-pod.yaml</code>。<code>&gt;</code> 是寫入檔案（會覆蓋舊的）。</span></div>
 </div>
-<p>原文用 <code>wget</code> 下載官網範例，但 macOS 預設<b>沒有 wget</b>（我檢查過只有 <code>curl</code>），所以這裡改成直接寫入。 <span class="src seen">已實測</span></p>
+<p>原文用 <code>wget</code> 下載，macOS 沒有 wget，所以這裡直接寫入檔案。</p>
 
 <h3>檔案內容：每一行在說什麼</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">simple-pod.yaml</span>apiVersion: v1
@@ -140,7 +139,7 @@ spec:
   <div class="row"><code>containers:</code><span>Pod 裡要跑的 container 清單。注意是<b>複數</b>，因為一個 Pod 可以有多個。</span></div>
   <div class="row"><code>- name: nginx</code><span>清單的第一項，container 的名字叫 nginx（<code>-</code> 表示清單裡的一項）。</span></div>
   <div class="row"><code>image: nginx:1.14.2</code><span>用哪個 image，冒號後面是版本標籤。這裡刻意用舊版 1.14.2。</span></div>
-  <div class="row"><code>ports:<br>- containerPort: 80</code><span>聲明這個 container 會聽 80 port。這只是<b>說明用</b>，不會真的開放或限制什麼：我實測沒寫 <code>containerPort</code> 的 Pod，nginx 的 80 port 照樣連得到（<code>200</code>）；寫了 <code>containerPort: 9999</code> 但程式實際沒聽 9999，連線失敗（curl exit 7）。真正讓外面連進來要靠 Service。 <span class="src seen">已實測</span></span></div>
+  <div class="row"><code>ports:<br>- containerPort: 80</code><span>聲明這個 container 會聽 80 port。這只是<b>說明用</b>，不會真的開放或限制什麼：我實測沒寫 <code>containerPort</code> 的 Pod，nginx 的 80 port 照樣連得到（<code>200</code>）；寫了 <code>containerPort: 9999</code> 但程式實際沒聽 9999，連線失敗（curl exit 7）。真正讓外面連進來要靠 Service。</span></div>
 </div>
 <div class="box warn">
   <span class="t">YAML 的縮排</span>
@@ -154,7 +153,6 @@ kubectl get pod nginx</pre></div>
   <div class="row"><code>kubectl apply -f simple-pod.yaml</code><span>依這份 YAML 建立資源。<code>-f</code> 後面接檔案。<span class="see">pod/nginx created</span></span></div>
   <div class="row"><code>kubectl get pod nginx</code><span>查看這個 Pod 的狀態。第一次要下載 image，剛建完可能是 <code>ContainerCreating</code>，過幾秒再看。<span class="see">NAME nginx、READY 1/1、STATUS Running、RESTARTS 0</span></span></div>
 </div>
-<p>實測：<code>get pod nginx</code> 顯示 <code>1/1  Running  0</code>。 <span class="src seen">已實測</span></p>
 <div class="box">
   <span class="t">READY 欄位 1/1 是什麼意思</span>
   <p>格式是「<b>準備好的 container 數 / Pod 裡 container 總數</b>」。1/1 表示這個 Pod 有 1 個 container，而且它準備好了。等一下做多容器 Pod 你會看到 2/2。</p>
@@ -169,7 +167,7 @@ kubectl create -f simple-pod.yaml</pre></div>
   <div class="row"><code>kubectl apply -f simple-pod.yaml</code><span>Pod 已經存在、內容沒變，所以什麼都不做。<span class="see">pod/nginx unchanged</span></span></div>
   <div class="row"><code>kubectl create -f simple-pod.yaml</code><span>只負責「建立」，已存在就報錯。<span class="see">Error from server (AlreadyExists): … pods "nginx" already exists</span></span></div>
 </div>
-<p>這兩個輸出就是兩者的差別。 <span class="src seen">已實測</span></p>
+<p>差別：<code>create</code> 遇到已存在的資源會報錯；<code>apply</code> 會依檔案內容更新（內容沒變就是 <code>unchanged</code>）。</p>
 
 <h3>再試一次：改內容後 apply</h3>
 <p>把 YAML 裡的 <code>nginx:1.14.2</code> 改成 <code>nginx:1.27</code>，存檔，再 apply：</p>
@@ -177,7 +175,6 @@ kubectl create -f simple-pod.yaml</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl apply -f simple-pod.yaml</code><span>K8s 比對檔案與現況，發現 image 不同，就<b>更新</b>現有的 Pod，而不是新建。<span class="see">pod/nginx configured</span></span></div>
 </div>
-<p>實測看到 <code>pod/nginx configured</code>。 <span class="src seen">已實測</span></p>
 <div class="box">
   <span class="t">三種結果，三個字</span>
   <table>
@@ -187,7 +184,7 @@ kubectl create -f simple-pod.yaml</pre></div>
     <tr><td><code>unchanged</code></td><td>已存在，內容沒差，沒動作</td></tr>
   </table>
 </div>
-<p>Pod 能原地改 image，是因為 image 這個欄位本身允許更新；Pod 的其他很多欄位改了會被拒絕。我逐一試了：把 <code>image</code> 從 <code>1.14.2</code> 改成 <code>1.15</code> 再 <code>apply</code> 成功（<code>configured</code>）；但改 <code>containerPort</code>、新增 <code>env</code>、新增 <code>resources.requests</code>、新增 <code>restartPolicy</code>、改 container 名字，<b>全部被拒絕</b>，錯誤是 <code>pod updates may not change fields other than spec.containers[*].image, …</code>。要改這些欄位，得刪掉 Pod 重建（Day 10 會示範 <code>kubectl replace --force</code>）。 <span class="src seen">已實測</span></p>
+<p>Pod 只有少數欄位能原地改，<code>image</code> 是其中之一。改 <code>containerPort</code>、<code>env</code>、<code>resources</code>、<code>restartPolicy</code>、container 名字都會被拒絕：<code>pod updates may not change fields other than spec.containers[*].image, …</code>。要改這些得刪掉重建（Day 10 會教 <code>kubectl replace --force</code>）。</p>
 
 <!-- 4 -->
 <h2 id="run"><span class="n">04</span>用 kubectl run 建 Pod，以及產生 YAML 樣本</h2>
@@ -221,7 +218,7 @@ spec:
   dnsPolicy: ClusterFirst
   restartPolicy: Always
 status: {}</pre>
-<p>這份 YAML 是 kubectl <b>自動補上</b>的：多了 <code>labels: run: …</code>、<code>dnsPolicy</code>、<code>restartPolicy</code>。跟你手寫的 simple-pod.yaml 比，多出來的就是 K8s 的預設值。 <span class="src seen">已實測</span></p>
+<p>多出來的 <code>labels</code>、<code>dnsPolicy</code>、<code>restartPolicy</code> 是 K8s 的預設值。</p>
 <p>驗證它真的沒建立：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl get pod multi-container-pod</pre></div>
 <div class="explain">
@@ -230,7 +227,7 @@ status: {}</pre>
 <p>實務上把輸出存成檔案，用 <code>&gt; 檔名.yaml</code>，再用 vim 改。下一節就是這樣做。</p>
 <div class="box">
   <span class="t">為什麼這個技巧值得練熟</span>
-  <p>寫 YAML 最怕縮排和欄位名打錯。用 <code>--dry-run=client -o yaml</code> 拿到一份正確的骨架，只改需要改的幾行，又快又不容易錯。CKA 考試時間緊，這是標準做法。我在本頁與後面幾頁用 <code>--dry-run=client -o yaml</code> 產生過 Pod、Deployment、Service 的樣本，並且 <code>apply</code> 成功（Day 10 §06 有逐一驗證）；考試用不用這個做法是我的判斷，不是官方規定。 <span class="src seen">已實測</span></p>
+  <p>寫 YAML 最怕縮排和欄位名打錯。用 <code>--dry-run=client -o yaml</code> 拿骨架再改幾行，又快又不容易錯，CKA 考試也是這樣做。</p>
 </div>
 
 <!-- 5 -->
@@ -259,11 +256,10 @@ spec:
   <div class="row"><code>- image: nginx<br>  name: nginx</code><span>第一個 container。原本 name 是 <code>multi-container-pod</code>，改成 <code>nginx</code>，方便分辨。</span></div>
   <div class="row"><code>- image: busybox<br>  name: busybox<br>  command: ["sleep", "300"]</code><span><b>新加的第二個 container</b>。<code>command</code> 是它啟動後要執行的指令；不加的話 busybox 會馬上結束。</span></div>
 </div>
-<p>為了簡短，我拿掉了 kubectl 自動產生的 <code>resources: {}</code>、<code>dnsPolicy</code>、<code>restartPolicy</code>、<code>status: {}</code>。這些有預設值，拿掉不影響，我實測過能正常建立。 <span class="src seen">已實測</span></p>
+<p>YAML 裡省略了 <code>resources</code>、<code>dnsPolicy</code>、<code>restartPolicy</code>、<code>status</code>，它們都有預設值。</p>
 <div class="box warn">
-  <span class="t">這個 Pod 不會一直是 2/2：<code>sleep 300</code> 睡完會結束</span>
-  <p>busybox 睡完 300 秒就<b>正常結束</b>（exit code 0），Pod 預設 <code>restartPolicy: Always</code>，所以 kubelet 會把它重啟；重啟間隔會越拉越長。你放一陣子再看，會依序看到 <code>2/2 Running</code> → <code>1/2 NotReady</code>（那一瞬間 busybox 已結束、還沒重啟）→ 重啟次數 <code>RESTARTS</code> 增加 → 最後 <code>1/2 CrashLoopBackOff</code>（只是「重啟太頻繁，等待中」的狀態名，<b>不代表程式壞掉</b>，要看 <code>kubectl describe pod</code> 的 <code>Last State</code>：<code>Reason: Completed</code>、<code>Exit Code: 0</code> 就是睡完正常結束）。nginx 那個 container 全程 <code>Running</code>、<code>RESTARTS 0</code>。</p>
-  <p>我為了不用等 5 分鐘，把 <code>sleep 300</code> 縮成 <code>sleep 25</code> 實測：約 40 秒時 <code>RESTARTS</code> 變 1，約 70 秒時看到 <code>1/2 NotReady</code>，之後 <code>RESTARTS</code> 繼續往上加；另外我看過一個照本頁原樣（<code>sleep 300</code>）放了約 165 分鐘的同款 Pod：<code>1/2 CrashLoopBackOff</code>、RESTARTS 4，<code>Last State</code> 是 <code>Completed</code>、<code>exitCode 0</code>，與上面的機制一致（RESTARTS 只有 4，比「每 5 分鐘一輪」少，原因我沒查）。想讓它一直維持 <code>2/2</code>，把 command 改成 <code>["sleep", "infinity"]</code>：我實測 busybox 接受這個寫法，30 秒後 <code>2/2 Running</code>、RESTARTS 0（我只觀察了 30 秒，沒有放更久）。 <span class="src seen">已實測</span></p>
+  <span class="t">這個 Pod 放著會變成 <code>1/2 CrashLoopBackOff</code></span>
+  <p><code>sleep 300</code> 睡完就正常結束，Pod 預設 <code>restartPolicy: Always</code> 會一直重啟它。這不是壞掉（<code>describe</code> 看 <code>Last State</code>：<code>Completed</code>、<code>Exit Code: 0</code>）。想讓它一直 <code>2/2</code>，把 command 改成 <code>["sleep", "infinity"]</code>。</p>
 </div>
 
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl apply -f multi-container-pod.yaml
@@ -272,8 +268,7 @@ kubectl get pod multi-container-pod</pre></div>
   <div class="row"><code>kubectl apply -f multi-container-pod.yaml</code><span><span class="see">pod/multi-container-pod created</span></span></div>
   <div class="row"><code>kubectl get pod multi-container-pod</code><span><span class="see">READY 2/2、STATUS Running</span>。<b>2/2</b> 表示這個 Pod 有 2 個 container，而且都準備好了。</span></div>
 </div>
-<p>實測看到 <code>2/2  Running</code>。 <span class="src seen">已實測</span></p>
-<p>同一個 Pod 裡的 container <b>共用同一個 IP 與網路</b>，彼此用 <code>localhost</code> 就能連，所以兩個 container 不能聽同一個 port。我實測了這兩點：一個 Pod 放 nginx 加一個 curl container，後者用 <code>curl localhost:80</code> 連到前者，回 <code>200</code>，而且兩個 container 的 <code>hostname -i</code> 都是同一個 Pod IP；另外把兩個 nginx 放進同一個 Pod，第二個啟動失敗，<code>kubectl logs</code> 出現 <code>bind() to 0.0.0.0:80 failed (98: Address already in use)</code>，Pod 的 READY 停在 <code>1/2</code>。 <span class="src seen">已實測</span></p>
+<p>同一個 Pod 的 container 共用同一個 IP，彼此用 <code>localhost</code> 就能連，所以<b>不能聽同一個 port</b>（第二個會報 <code>bind() … Address already in use</code>，READY 停在 <code>1/2</code>）。</p>
 
 <!-- 6 -->
 <h2 id="ops"><span class="n">06</span>Pod 的基本操作</h2>
@@ -296,7 +291,7 @@ kubectl logs multi-container-pod</pre></div>
   <div class="row"><code>kubectl logs multi-container-pod -c nginx</code><span>看 Pod 裡<b>名叫 nginx 的 container</b> 的輸出（stdout / stderr）。<code>-c</code> 指定 container 名。<span class="see">nginx 的啟動訊息，如 start worker process</span></span></div>
   <div class="row"><code>kubectl logs multi-container-pod</code><span>沒指定 <code>-c</code> 時，K8s 會挑一個預設的，並告訴你。<span class="see">Defaulted container "nginx" out of: nginx, busybox</span></span></div>
 </div>
-<p>實測第二個指令第一行就是 <code>Defaulted container "nginx" out of: nginx, busybox</code>，是 K8s 提醒你「這個 Pod 有多個 container，我幫你挑了第一個」。 <span class="src seen">已實測</span></p>
+<p>沒指定 <code>-c</code> 時，kubectl 會挑第一個 container 並提示 <code>Defaulted container "nginx" out of: nginx, busybox</code>。</p>
 <p>想持續追蹤新的 log，加 <code>-f</code>：<code>kubectl logs -f &lt;pod名&gt;</code>，會佔住視窗，Ctrl+C 結束。</p>
 
 <h3>在 Pod 裡執行指令、進去看看</h3>
@@ -306,12 +301,9 @@ kubectl exec -it busybox -- /bin/sh</pre></div>
   <div class="row"><code>kubectl exec busybox -- echo hello</code><span>在 busybox 這個 Pod 裡<b>執行一個指令</b>就結束。<code>--</code> 後面才是要在 container 裡跑的指令。<span class="see">hello</span></span></div>
   <div class="row"><code>kubectl exec -it busybox -- /bin/sh</code><span><code>-it</code> = 互動式終端機，你會<b>進到 container 裡面</b>，提示列變成 <code>/ #</code>。可以在裡面打 <code>hostname</code>、<code>ls</code> 等指令。<b>輸入 <code>exit</code> 離開</b>。</span></div>
 </div>
-<p>實測：第一個指令印出 <code>hello</code>；進 shell 後 <code>hostname</code> 印出 <code>busybox</code>（container 的 hostname 就是 Pod 名）。 <span class="src seen">已實測</span></p>
 <div class="box warn">
-  <span class="t"><code>exec</code> 第一個參數是 <b>Pod 名</b>，不是 container 名</span>
-  <p>上面的 <code>busybox</code> 是 §04 用 <code>kubectl run busybox</code> 建的<b>那個 Pod</b>。如果你沒做 §04、或已經刪掉，會得到 <code>Error from server (NotFound): pods "busybox" not found</code>。要小心的是：§05 的 <code>multi-container-pod</code> 裡<b>也有一個叫 <code>busybox</code> 的 container</b>，但那是 container 名，不是 Pod 名。對那個 Pod 要這樣寫：</p>
-  <p><code>kubectl exec multi-container-pod -c busybox -- echo hello</code>（印出 <code>hello</code>）<br><code>kubectl exec multi-container-pod -- echo hello</code>（不加 <code>-c</code>，先印 <code>Defaulted container "nginx" out of: nginx, busybox</code> 再印 <code>hello</code>，挑的是第一個 container）</p>
-  <p>另外 <code>kubectl delete pod busybox</code> 也是 Pod 名，沒有這個 Pod 時同樣 <code>NotFound</code>。以上四個結果我都實測過。注意 <code>exec</code> 只能進<b>正在執行</b>的 container；上一個框說的 busybox 重啟等待期間進不去（我沒實測那種狀態下的確切錯誤訊息）。 <span class="src seen">已實測</span></p>
+  <span class="t"><code>exec</code> 的第一個參數是 <b>Pod 名</b>，不是 container 名</span>
+  <p>§05 的 <code>busybox</code> 是 container 名。對 <code>multi-container-pod</code> 要寫：<code>kubectl exec multi-container-pod -c busybox -- echo hello</code>。沒有叫 <code>busybox</code> 的 Pod 時會報 <code>pods "busybox" not found</code>。</p>
 </div>
 <div class="box warn">
   <span class="t">exec 的 <code>--</code> 不能省</span>
@@ -323,7 +315,6 @@ kubectl exec -it busybox -- /bin/sh</pre></div>
 <div class="explain">
   <div class="row"><code>-o jsonpath='{.status.podIP}'</code><span>把 Pod 的完整資料當成一棵樹，只取出 <code>.status.podIP</code> 這個欄位。適合拿來存進變數或餵給別的指令。<span class="see">一個 IP，如 10.244.0.7（沒有換行，提示列會接在後面）</span></span></div>
 </div>
-<p>實測得到 <code>10.244.0.7</code>。 <span class="src seen">已實測</span></p>
 
 <h3>更新 image、刪除</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl set image pod nginx nginx=nginx:1.27
@@ -334,22 +325,21 @@ kubectl delete -f multi-container-pod.yaml</pre></div>
   <div class="row"><code>kubectl delete pod busybox</code><span>刪除指定名字的 Pod（可以一次接多個名字，用空格隔開）。</span></div>
   <div class="row"><code>kubectl delete -f multi-container-pod.yaml</code><span><b>用 YAML 檔刪除</b>：刪掉這份檔案裡描述的所有資源。不用記 Pod 名字。</span></div>
 </div>
-<p>Pod 一直卡在 <code>Terminating</code> 時，可以加 <code>--force</code> 強制刪除。我實測 <code>kubectl delete -f multi-container-pod.yaml --force</code> 有效，並且會警告：</p>
+<p>Pod 卡在 <code>Terminating</code> 時可以加 <code>--force</code>（例如 <code>kubectl delete -f multi-container-pod.yaml --force</code>）。它會警告「不等它真的停下來就刪紀錄」，平常不要用。</p>
 <pre class="diagram">Warning: Immediate deletion does not wait for confirmation that the running resource has been terminated. The resource may continue to run on the cluster indefinitely.
 pod "multi-container-pod" force deleted from default namespace</pre>
-<p>意思是「我不等它真的停下來就把紀錄刪了」，平常不要用，只有真的卡住才用。 <span class="src seen">已實測</span></p>
 
 <!-- 7 -->
 <h2 id="debug"><span class="n">07</span>除錯：describe 與 logs</h2>
 <p>這是這篇<b>最值得練熟</b>的部分。兩個指令看的角度不同：</p>
 <div class="tbl"><table>
 <tr><th>指令</th><th>角度</th><th>看到什麼</th></tr>
-<tr><td><code>kubectl describe pod</code></td><td><b>叢集</b>的角度</td><td>Pod 的狀態、container 的 State、<b>Events</b>（誰在什麼時候做了什麼）</td></tr>
-<tr><td><code>kubectl logs</code></td><td><b>container</b> 的角度</td><td>container 程式自己印出的內容</td></tr>
+<tr><td><code>kubectl describe pod &lt;Pod名&gt;</code></td><td><b>叢集</b>的角度</td><td>Pod 的狀態、container 的 State、<b>Events</b>（誰在什麼時候做了什麼）</td></tr>
+<tr><td><code>kubectl logs &lt;Pod名&gt;</code></td><td><b>container</b> 的角度</td><td>container 程式自己印出的內容</td></tr>
 </table></div>
 
 <h3>實驗 1：故意打錯 image 名稱</h3>
-<p>先清掉前面的 nginx，再用一個不存在的 image 建 Pod。<b>注意：<code>apply</code>／<code>run</code> 只檢查格式與欄位，不會去確認 image 是否存在</b>，image 名字打錯一樣會顯示 <code>created</code>，要等 kubelet 真的去拉 image 時才失敗，所以錯誤出現在 Pod 的 STATUS 與 <code>describe</code> 的 Events，不是在指令的輸出。</p>
+<p>先清掉前面的 nginx，再用一個不存在的 image 建 Pod。<code>apply</code>／<code>run</code> 不會檢查 image 存不存在，打錯一樣顯示 <code>created</code>，要等 kubelet 去拉才失敗。</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete pod nginx
 kubectl run nginx --image nginxxx
 kubectl get pod nginx</pre></div>
@@ -358,10 +348,9 @@ kubectl get pod nginx</pre></div>
   <div class="row"><code>kubectl run nginx --image nginxxx</code><span>用一個<b>不存在</b>的 image 名稱（nginxxx）建 Pod。K8s 會接受這個指令，問題要等 Pod 啟動時才出現。<span class="see">pod/nginx created</span></span></div>
   <div class="row"><code>kubectl get pod nginx</code><span>等 10～15 秒再看。<span class="see">READY 0/1，STATUS 是 ErrImagePull 或 ImagePullBackOff</span></span></div>
 </div>
-<p>實測 15 秒後看到 <code>0/1  ImagePullBackOff</code>。 <span class="src seen">已實測</span></p>
 <div class="box">
   <span class="t">ErrImagePull 與 ImagePullBackOff 差在哪</span>
-  <p>兩個是同一件事的不同階段：<b>ErrImagePull</b> 是「這次拉 image 失敗了」；失敗後 kubelet 會隔一段時間再試，等待期間顯示 <b>ImagePullBackOff</b>（Back-off 是越等越久）。所以你在不同時間看，可能看到其中一個。實測 Events 裡兩個都出現了。 <span class="src seen">已實測</span></p>
+  <p><code>ErrImagePull</code> 是「這次拉失敗了」，<code>ImagePullBackOff</code> 是「等一下再試」，兩個是同一件事的不同階段，看的時間不同會看到其中一個。</p>
 </div>
 
 <p>以<b>叢集的角度</b>看發生什麼事：</p>
@@ -389,14 +378,14 @@ Events:
   <li><code>Failed … repository does not exist</code>，來源是 <code>kubelet</code>：真正的原因。「repository does not exist」就是 image 名稱不存在。</li>
   <li><code>(x2 over 15s)</code>：同一件事在 15 秒內發生了 2 次，也就是它在重試。</li>
 </ul>
-<p>這串 Events 同時顯示了 Pod 生命週期裡<b>誰做了什麼</b>：Scheduler 負責放，kubelet 負責拉 image 與啟動。你前面讀到的架構，在這裡有了真實的紀錄。 <span class="src seen">已實測</span></p>
+<p>Scheduler 負責放到 Node，kubelet 負責拉 image 與啟動，Events 把這兩步都記錄下來了。</p>
 
 <p>再看 logs：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl logs nginx</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl logs nginx</code><span>想看 container 的輸出。但 container 根本沒啟動，哪來的輸出？<span class="see">Error from server (BadRequest): container "nginx" in pod "nginx" is waiting to start: trying and failing to pull image</span></span></div>
 </div>
-<p><b>這就是兩個指令的差別</b>：container 沒起來時，<code>logs</code> 幫不上忙，要用 <code>describe</code> 看 Events。 <span class="src seen">已實測</span></p>
+<p>container 沒起來時 <code>logs</code> 幫不上忙，要用 <code>describe</code> 看 Events。</p>
 
 <h3>修正並確認</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl set image pod nginx nginx=nginx
@@ -407,13 +396,13 @@ kubectl describe pod nginx</pre></div>
   <div class="row"><code>kubectl get pod nginx</code><span>等幾秒。<span class="see">1/1 Running，RESTARTS 0</span></span></div>
   <div class="row"><code>kubectl describe pod nginx</code><span><span class="see">State: Running，Ready: True，Restart Count: 0</span></span></div>
 </div>
-<p>實測：改完約 17 秒後是 <code>1/1 Running</code>，<b>RESTARTS 仍是 0</b>。這很有意思：Pod 沒有被重建，只是它的 container 換了 image 重新跑，Pod 本身（名字、IP）還是同一個。 <span class="src seen">已實測</span></p>
+<p>Pod 沒有被重建，只是 container 換了 image 重跑，名字和 IP 不變。</p>
 
 <h3>實驗 2：看正常 Pod 的 log 與 Events</h3>
-<p>文章這裡的重點是：<b>curl 一個 Pod 之後，請求會出現在 <code>logs</code>，不會出現在 <code>describe</code> 的 Events</b>，因為「回應 curl」是 container 層級的事，不是叢集層級的事件。</p>
+<p>對 Pod 發請求，會出現在 <code>logs</code>，不會出現在 <code>describe</code> 的 Events（回應請求是 container 的事，不是叢集事件）。</p>
 <div class="box warn">
   <span class="t">這個實驗在 Mac + kind 上做不了</span>
-  <p>文章是在 Node 上直接 <code>curl &lt;Pod IP&gt;</code>。但你的 Pod IP（<code>10.244.x.x</code>）是 Docker 容器裡的網路，<b>Mac 連不到</b>（kind 官方文件說明過原因）。要看到同樣的效果，改用 port-forward：</p>
+  <p>Mac 連不到 Pod IP（10.244.x.x 在 Docker 容器的網路裡），所以改用 port-forward：</p>
 </div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal A</span>kubectl run web --image nginx
 kubectl port-forward pod/web 8080:80</pre></div>
@@ -429,9 +418,8 @@ kubectl describe pod web</pre></div>
 </div>
 <div class="box">
   <span class="t">log 裡是 HEAD，不是文章寫的 GET</span>
-  <p>文章用的是 <code>curl ${POD_IP}</code>，發的是 <b>GET</b> 請求，所以 log 是 <code>"GET / …"</code>。你這裡用了 <code>curl -I</code>，<code>-I</code> 會發 <b>HEAD</b> 請求（只要標頭、不要內容），所以 log 是 <code>"HEAD / …"</code>。想看到跟文章一樣的 GET，改用 <code>curl http://localhost:8080</code> 即可。兩者都是「請求出現在 logs、不出現在 describe 的 Events」，結論一樣。</p>
+  <p><code>curl -I</code> 發的是 HEAD 請求，所以 log 是 <code>"HEAD / …"</code>；想看 GET 就改用 <code>curl http://localhost:8080</code>。結論相同：請求在 logs、不在 Events。</p>
 </div>
-<p>實測：<code>curl -I</code> 回 <code>HTTP/1.1 200 OK</code>；<code>logs web</code> 看到 <code>"HEAD / HTTP/1.1" 200 0</code>；<code>describe</code> 的 Events 裡包含 <code>GET</code> 的行數是 0。 <span class="src seen">已實測</span></p>
 
 <!-- 8 -->
 <h2 id="init"><span class="n">08</span>Init Container</h2>
@@ -487,7 +475,6 @@ t+11s init-demo 1/1 Running       ← 主 container 啟動</pre>
 <tr><td><code>PodInitializing</code></td><td>init 都完成了，正在準備主 container</td></tr>
 <tr><td><code>Running</code></td><td>主 container 已啟動，READY 變 1/1</td></tr>
 </table></div>
-<p>「第 1 個 init 完成」的時間點跟文章差一兩秒，是因為要下載 busybox image，這是正常的。 <span class="src seen">已實測</span></p>
 
 <p>那個 <code>Initializing...</code> 的訊息跑去哪了？它在 init container 自己的 log 裡：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl logs init-demo -c init-container1
@@ -496,7 +483,7 @@ kubectl logs init-demo</pre></div>
   <div class="row"><code>kubectl logs init-demo -c init-container1</code><span>用 <code>-c</code> 指定看<b>哪一個 container</b>，init container 也可以。<span class="see">Initializing...</span></span></div>
   <div class="row"><code>kubectl logs init-demo</code><span>沒指定時預設看主 container，並提示它挑了哪個。<span class="see">Defaulted container "nginx" out of: nginx, init-container1 (init), init-container2 (init)</span></span></div>
 </div>
-<p>實測第二個指令印出的提示，括號裡的 <code>(init)</code> 就是在告訴你哪些是 init container。 <span class="src seen">已實測</span></p>
+<p>括號裡的 <code>(init)</code> 標出哪些是 init container。</p>
 
 <!-- 9 -->
 <h2 id="sidecar"><span class="n">09</span>Sidecar Container</h2>
@@ -546,7 +533,7 @@ kubectl logs sidecar-demo -c sidecar-container</pre></div>
   <div class="row"><code>kubectl get pod sidecar-demo</code><span><span class="see">READY 2/2、Running</span></span></div>
   <div class="row"><code>kubectl logs sidecar-demo -c sidecar-container</code><span>看 sidecar 的輸出。<span class="see">一行行日期，如 Thu Dec  3 07:42:55 UTC 2026，每秒多一行</span>（加 <code>-f</code> 可以持續追蹤，Ctrl+C 結束）</span></div>
 </div>
-<p>實測看到每秒一行日期，READY 是 <code>2/2</code>。這證明兩個 container 確實透過共用 volume 傳了資料。 <span class="src seen">已實測</span></p>
+<p>每秒一行日期、READY <code>2/2</code>，代表兩個 container 透過共用 volume 傳了資料。</p>
 
 <!-- 10 -->
 <h2 id="clean"><span class="n">10</span>清理</h2>
@@ -560,7 +547,7 @@ kubectl get pod</pre></div>
 
 <!-- 11 -->
 <h2 id="pit"><span class="n">11</span>文章的錯誤與版本差異</h2>
-<p>原文是 2024 年、K8s v1.31 的環境。以下是我照著做時發現的差異，<b>照抄原文會遇到</b>：</p>
+<p>原文是 2024 年、K8s v1.31 的環境，照抄會遇到這些差異：</p>
 <div class="tbl"><table>
 <tr><th>原文</th><th>問題</th><th>怎麼辦</th></tr>
 <tr><td><code>kubeclt get pod</code></td><td>錯字</td><td>是 <code>kubectl</code></td></tr>
@@ -570,7 +557,7 @@ kubectl get pod</pre></div>
 <tr><td>Events 的訊息格式</td><td>新版 kubelet 事件訊息多了 <code>spec.containers{nginx}:</code> 前綴</td><td>正常，是新版的格式</td></tr>
 <tr><td>對 Pod IP 直接 <code>curl</code></td><td>Mac 連不到 kind 的 Pod IP</td><td>改用 <code>port-forward</code>（見 §07）</td></tr>
 </table></div>
-<p>另外我實測時還看到一個文章沒提的細節：我第一次 <code>kubectl apply</code> 時，<code>describe</code> 的 Events 最上面有一筆 <code>Warning FailedScheduling … 1 node(s) had untolerated taint(s)</code>，隔 10 秒後才 <code>Scheduled</code>。那是叢集剛建好、Node 還帶著「尚未就緒」的 taint，等它好了就排程成功，不是你的 YAML 錯。如果你剛建完叢集馬上建 Pod，也可能看到。 <span class="src seen">已實測</span></p>
+<p>剛建完叢集馬上建 Pod，<code>describe</code> 的 Events 最上面可能有 <code>Warning FailedScheduling … untolerated taint</code>，約 10 秒後才 <code>Scheduled</code>。那是 Node 還沒就緒，不是你的 YAML 錯。</p>
 
 <!-- 12 -->
 <h2 id="review"><span class="n">12</span>總複習：所有指令</h2>
@@ -611,7 +598,6 @@ kubectl get pod</pre></div>
 <tr><td><code>Init:N/M</code></td><td>M 個 init container 完成了 N 個</td><td><code>logs -c init容器名</code></td></tr>
 <tr><td><code>PodInitializing</code></td><td>init 完成，準備主 container</td><td>—</td></tr>
 </table></div>
-<p>還有 <code>CrashLoopBackOff</code>、<code>Pending</code> 等我這次沒碰到，我不寫沒驗證的內容，遇到再補。</p>
 
 <div class="pager">
   <a href="kind-setup.html">← 上一篇：在 Mac 上用 kind 建第一個叢集</a>

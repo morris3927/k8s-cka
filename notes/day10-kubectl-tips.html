@@ -75,7 +75,6 @@ kubectl wait --for=condition=Ready pod/web --timeout=60s</pre></div>
   <div class="row"><code>kubectl run web --image nginx --port 80</code><span>再建一個單獨的 Pod <code>web</code>，container 開 80 port。<span class="see"><code>pod/web created</code></span></span></div>
   <div class="row"><code>kubectl wait --for=condition=Ready pod/web --timeout=60s</code><span>等 <code>web</code> 準備好。<span class="see"><code>pod/web condition met</code></span></span></div>
 </div>
-<p>這篇不需要建檔案資料夾，因為幾乎都是單行指令。需要寫 YAML 的地方，我會說明放在哪。</p>
 
 <h2 id="short"><span class="n">02</span>資源縮寫：少打字就是少花時間</h2>
 <p>考試有時間壓力，每個指令少打幾個字很有用。K8s 替常用資源準備了縮寫。<b>問叢集本身最準：</b></p>
@@ -92,13 +91,12 @@ kubectl wait --for=condition=Ready pod/web --timeout=60s</pre></div>
 <tr><td><code>nodes</code></td><td><code>no</code></td><td><code>kubectl get no</code></td></tr>
 <tr><td><code>configmaps</code></td><td><code>cm</code></td><td><code>kubectl get cm</code></td></tr>
 </table></div>
-<p>這張表是我在 <code>kubectl api-resources</code> 的輸出裡逐一確認的（原文只列前四個，我加了 <code>no</code> 與 <code>cm</code>）。<span class="src seen">已實測</span></p>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
   <p>不確定縮寫時 <code>kubectl api-resources | grep 關鍵字</code> 最快。</p>
 </div>
 <h3>少打字的另一招：alias k=kubectl 與 Tab 補全</h3>
-<p>把 <code>kubectl</code> 縮成 <code>k</code>，再開 Tab 自動補全，輸入速度差很多。你的 Mac 用 zsh，做法如下（我檢查了你的 <code>~/.zshrc</code>，<b>目前沒有設過</b>；我在乾淨的 zsh 子殼裡驗證，沒有改你的檔案）：</p>
+<p>把 <code>kubectl</code> 縮成 <code>k</code> 並開 Tab 補全（zsh）：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>echo 'alias k=kubectl' &gt;&gt; ~/.zshrc
 echo 'source &lt;(kubectl completion zsh)' &gt;&gt; ~/.zshrc
 echo 'compdef k=kubectl' &gt;&gt; ~/.zshrc
@@ -111,8 +109,11 @@ k get pod</pre></div>
   <div class="row"><code>source ~/.zshrc</code><span>重新載入設定，不用關掉視窗。</span></div>
   <div class="row"><code>k get pod</code><span>用 <code>k</code> 取代 <code>kubectl</code>。<span class="see">跟 <code>kubectl get pod</code> 一樣的輸出</span></span></div>
 </div>
-<p>我分三種情況實測：<b>① 你的 zsh（用 oh-my-zsh）</b>：<code>compdef</code> 已經是載入好的函式，補全表有 1871 筆，所以上面三行<b>可以直接用</b>。<b>② 乾淨的 zsh、不先載入補全系統</b>：<code>compdef k=kubectl</code> 報 <code>command not found: compdef</code>，<code>k</code> 的補全綁定是「無」，<b>會失敗</b>。<b>③ 在最前面多加一行 <code>autoload -Uz compinit &amp;&amp; compinit</code></b>：<code>k</code> 的補全綁定成 <code>_kubectl</code>，<b>成功</b>。結論：你的 Mac 不用多加；如果你之後在別台機器（例如 Lab 伺服器的 zsh）遇到 <code>command not found: compdef</code>，就在這三行<b>前面</b>補上那行 <code>compinit</code>。<span class="src seen">已實測</span></p>
-<p>原文提到這在 <b>bash</b> 的設定在 Day 03 的「Tips 1」；那是針對 kubeadm 的 Linux 虛擬機，與你 Mac 的 zsh 設定不同，所以這裡改用 zsh 版。考試環境通常已經設好 <code>k</code> 與補全，但<b>不要假設，進場先試 <code>k get no</code></b>。</p>
+<div class="box warn">
+  <span class="t">出現 command not found: compdef？</span>
+  <p>在這三行<b>前面</b>先加一行 <code>autoload -Uz compinit &amp;&amp; compinit</code>。</p>
+</div>
+<p>考試環境通常已設好 <code>k</code> 與補全，但進場先試 <code>k get no</code>。</p>
 
 <h2 id="get"><span class="n">03</span>查看資源：get 與 describe</h2>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl get all
@@ -123,9 +124,9 @@ kubectl get all -A</pre></div>
 </div>
 <div class="box warn">
   <span class="t"><code>get all</code> 其實沒有「全部」</span>
-  <p>我另外建了一個 ConfigMap（<code>cm1</code>）與一個 Secret（<code>s1</code>），<code>kubectl get all</code> <b>完全看不到它們</b>（用 <code>grep -ci</code> 數出 0 筆），而 <code>kubectl get cm,secret</code> 看得到。<code>all</code> 只是 K8s 內建的一小組常見資源。<b>排錯時找不到東西，不要只依賴 <code>get all</code>。</b><span class="src seen">已實測</span></p>
+  <p><code>all</code> 只是一小組常見資源，看不到 ConfigMap、Secret 等；請用 <code>kubectl get cm,secret</code>。找不到東西別只靠 <code>get all</code>。</p>
 </div>
-<p><code>get</code> 的常用變化，每個我都在乾淨叢集跑過：</p>
+<p>常用變化：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl get pod
 kubectl get pod web
 kubectl get pod -A
@@ -138,7 +139,6 @@ kubectl get pod | wc -l</pre></div>
   <div class="row"><code>kubectl get pod --no-headers | wc -l</code><span><code>--no-headers</code> 不印表頭；<code>wc -l</code> 數行數 = <b>資源個數</b>。<span class="see"><code>4</code></span></span></div>
   <div class="row"><code>kubectl get pod | wc -l</code><span>沒有 <code>--no-headers</code>，表頭也被算進去。<span class="see"><code>5</code>（要自己減 1）</span></span></div>
 </div>
-<p>這裡的 <code>wc -l</code> 是 Linux 的「數行數」指令，用 <code>|</code>（管線）接在 kubectl 後面。<span class="src seen">已實測</span></p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl get pod web -o yaml
 kubectl get pod web -o wide
 kubectl get pod --show-labels
@@ -158,7 +158,6 @@ kubectl get pod web -o jsonpath='{.spec.nodeName}{"\n"}'</pre></div>
   <div class="row"><code>kubectl get pod web -o jsonpath='{.status.podIP}{"\n"}'</code><span>只取 Pod 的 IP。<code>{.a.b}</code> 是欄位路徑，<code>{"\n"}</code> 結尾換行。<span class="see">例如 <code>10.244.0.8</code></span></span></div>
   <div class="row"><code>kubectl get pod web -o jsonpath='{.spec.nodeName}{"\n"}'</code><span>只取 Pod 被排到哪個 Node。<span class="see"><code>practice-control-plane</code></span></span></div>
 </div>
-<p><span class="src seen">已實測</span></p>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
   <p><code>-o yaml</code>、<code>-o wide</code>、<code>-o jsonpath</code>、<code>--show-labels</code>、<code>-l</code>、<code>-A</code>、<code>--no-headers</code> 這幾個選項在 <b>每一章</b> 都會用到。</p>
@@ -171,7 +170,6 @@ kubectl get svc web2</pre></div>
   <div class="row"><code>kubectl run web2 --image nginx --port 80 --expose</code><span>建 Pod 時<b>順便建一個 ClusterIP Service</b>。Service 名字和 port 都跟 Pod 一樣。<span class="see"><code>pod/web2 created</code>、<code>service/web2 created</code></span></span></div>
   <div class="row"><code>kubectl get svc web2</code><span>看那個 Service。<span class="see"><code>CLUSTER-IP</code> 一個 <code>10.96.x.x</code>、PORT(S) <code>80/TCP</code></span></span></div>
 </div>
-<p><span class="src seen">已實測</span></p>
 <h3>更新 Pod 的 image</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl set image pod web web=nginx:1.19.1
 kubectl get pod web -o jsonpath='{.spec.containers[0].image}{"\n"}'</pre></div>
@@ -179,7 +177,7 @@ kubectl get pod web -o jsonpath='{.spec.containers[0].image}{"\n"}'</pre></div>
   <div class="row"><code>kubectl set image pod web web=nginx:1.19.1</code><span>更新 Pod 的 image，格式是 <code>container名=新image</code>。<b>用 <code>kubectl run</code> 建的 Pod，container 名字預設等於 Pod 名字</b>，所以這裡是 <code>web=…</code>。<span class="see"><code>pod/web image updated</code></span></span></div>
   <div class="row"><code>kubectl get pod web -o jsonpath='{.spec.containers[0].image}…'</code><span>確認 image。<span class="see"><code>nginx:1.19.1</code></span></span></div>
 </div>
-<p>Pod 能直接改的欄位其實很有限，image 是少數可以改的，後面 §09 會用到。<span class="src seen">已實測</span></p>
+<p>Pod 建立後只有少數欄位能改，image 是其中之一。</p>
 <h3>log、複製檔案、進入 Pod</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl logs web
 kubectl logs -f web
@@ -189,20 +187,19 @@ kubectl logs web -c web</pre></div>
   <div class="row"><code>kubectl logs -f web</code><span><code>-f</code> = follow：<b>持續</b>輸出新的 log。<b>會佔住視窗</b>，<code>Ctrl+C</code> 結束。<span class="see">先印現有 log，之後一直等新的</span></span></div>
   <div class="row"><code>kubectl logs web -c web</code><span>多個 container 的 Pod 用 <code>-c</code> 指定哪一個。<span class="see">同上</span></span></div>
 </div>
-<p><code>kubectl logs -f</code> 我用一個每秒印一行 <code>tick-N</code> 的 Pod 實測：先收到現有的 log，之後<b>每隔約 1 秒多一行</b>（我連續讀 4.5 秒，收到 9 行，最後幾行間隔是 1.0 秒），把 <code>kubectl</code> 程序結束後 log 就不再輸出，Pod 本身不受影響。<span class="src seen">已實測</span></p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>echo hello &gt; local.txt
 kubectl cp local.txt web:/tmp/local.txt
 kubectl exec web -- cat /tmp/local.txt
 kubectl cp web:/tmp/local.txt back.txt
 cat back.txt</pre></div>
 <div class="explain">
-  <div class="row"><code>echo hello &gt; local.txt</code><span>在你的 Mac 建一個本機檔案。</span></div>
+  <div class="row"><code>echo hello &gt; local.txt</code><span>在本機建一個檔案。</span></div>
   <div class="row"><code>kubectl cp local.txt web:/tmp/local.txt</code><span><b>把本機檔案複製進 Pod</b>。格式 <code>kubectl cp 本機路徑 Pod名:Pod內路徑</code>。<span class="see">沒有輸出（成功時安靜）</span></span></div>
   <div class="row"><code>kubectl exec web -- cat /tmp/local.txt</code><span>到 Pod 裡確認檔案真的在。<span class="see"><code>hello</code></span></span></div>
   <div class="row"><code>kubectl cp web:/tmp/local.txt back.txt</code><span><b>反過來</b>：把 Pod 裡的檔案複製到本機，來源寫 <code>Pod名:路徑</code>。<span class="see">會印一行 <b><code>tar: Removing leading '/' from member names</code></b>，這是警告，不是錯誤，檔案照樣複製成功</span></span></div>
   <div class="row"><code>cat back.txt</code><span>看複製回來的檔案。<span class="see"><code>hello</code></span></span></div>
 </div>
-<p><code>kubectl cp</code> 需要 <b>Pod 裡有 <code>tar</code> 這個指令</b>。nginx、busybox 的 image 都有（我兩個都實測成功）。我也試了完全沒有 tar 的 image（<code>registry.k8s.io/pause:3.9</code>，只有一個執行檔）：<code>kubectl cp</code> 失敗，錯誤是 <b><code>exec: "tar": executable file not found in $PATH</code></b>。看到這個訊息，就是 image 裡沒有 tar，換一個有 tar 的 image，或改用 <code>kubectl exec … -- cat 檔案 &gt; 本機檔</code> 這類方式。<span class="src seen">已實測</span></p>
+<p><code>kubectl cp</code> 需要 Pod 裡有 <code>tar</code>；沒有會報 <code>exec: "tar": executable file not found in $PATH</code>，改用 <code>kubectl exec … -- cat 檔案 &gt; 本機檔</code>。</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl exec -it web -- /bin/sh
 kubectl exec web -- ls /tmp</pre></div>
 <div class="explain">
@@ -226,7 +223,7 @@ kubectl exec web -- ls /tmp</pre></div>
 <tr><td>重啟</td><td><code>kubectl rollout restart deploy 名字</code></td></tr>
 <tr><td>看更新進度</td><td><code>kubectl rollout status deploy 名字</code></td></tr>
 </table></div>
-<p>這幾個指令在上一篇（Day 06+07）都完整實測過，這裡只放速查表，不重做。<b>唯一要補的是 Service 的兩個指令：</b></p>
+<p>這些上一篇做過，這裡只放速查。只補 Service 的兩個指令：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl expose deploy nginx --port 80 --target-port 80 --name nginx-svc --type ClusterIP
 kubectl get svc nginx-svc
 kubectl create service clusterip my-svc --tcp 80:80
@@ -236,12 +233,12 @@ kubectl get svc my-svc</pre></div>
   <div class="row"><code>kubectl create service clusterip my-svc --tcp 80:80</code><span>憑空建一個 Service（<code>--tcp port:targetPort</code>）。<b>selector 是 <code>app=my-svc</code>，不會自動指到你的 Pod</b>，上一篇（Namespace 與 Service）有實測。<span class="see"><code>service/my-svc created</code></span></span></div>
   <div class="row"><code>kubectl get svc …</code><span>看結果。<span class="see">PORT(S) 欄是 <code>80/TCP</code></span></span></div>
 </div>
-<p>原文還提到 <code>kubectl logs svc/&lt;service名&gt;</code> 可以看 Service 背後 Pod 的 log。我實測：</p>
+<p><code>logs</code> 也能指到 Service：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl logs svc/nginx-svc</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl logs svc/nginx-svc</code><span>透過 Service 找到背後的 Pod 並印出它的 log（只會挑其中一個 Pod）。<span class="see"><b>第一行是 <code>Found 3 pods, using pod/nginx-…</code></b>，後面才是 nginx 的啟動訊息</span></span></div>
 </div>
-<p>第一行 <code>Found 3 pods, using pod/…</code> 直接說明了：Service 背後有 3 個 Pod，它<b>只挑了其中一個</b>來印 log，不是全部合併。所以 Service 背後有多個 Pod 時，不能當作「全部 log」。原文沒說這點。<span class="src seen">已實測</span></p>
+<p>第一行 <code>Found 3 pods, using pod/…</code> 表示只挑了其中一個 Pod，不是全部合併。</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete svc nginx-svc my-svc web2</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl delete svc nginx-svc my-svc web2</code><span>清掉這一節建的 Service。<span class="see">三行 <code>deleted</code></span></span></div>
@@ -260,7 +257,6 @@ kubectl apply -f d1.yaml</pre></div>
   <div class="row"><code>… &gt; d1.yaml</code><span>導向檔案，再用 vim 修改。</span></div>
   <div class="row"><code>kubectl apply -f d1.yaml</code><span>用改好的檔案真的建立。<span class="see"><code>deployment.apps/d1 created</code></span></span></div>
 </div>
-<p><span class="src seen">已實測</span></p>
 <h3>技巧 2：忘記語法就用 -h 或 explain</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run -h | head -20
 kubectl explain pod.spec.containers.imagePullPolicy</pre></div>
@@ -281,7 +277,7 @@ kubectl delete pod tmp --force --grace-period=0</pre></div>
 </div>
 <div class="box warn">
   <span class="t">原文的指令漏了名字</span>
-  <p>原文寫的 <code>kubectl delete pod --force --grace-period=0</code> 沒寫 Pod 名字（那是範本 <code>&lt;object-name&gt;</code> 被省略）。<b>我實測沒給名字會報 <code>error: resource(s) were provided, but no name was specified</code></b>，所以要寫完整。另外，一般情況<b>不要</b>用 <code>--force</code>：它只是把物件從 API 裡刪掉，container 可能還在 Node 上跑；只在 Pod 真的卡在 <code>Terminating</code> 時才用。<span class="src seen">已實測</span></p>
+  <p>漏掉名字會報 <code>error: resource(s) were provided, but no name was specified</code>。一般不要用 <code>--force</code>，只在 Pod 卡在 <code>Terminating</code> 時用。</p>
 </div>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
@@ -307,14 +303,14 @@ kubectl edit deploy nginx</pre></div>
 </div>
 <div class="box bad">
   <span class="t">原文標示「改這裡」的位置是錯的</span>
-  <p>原文的範例把 <b><code>name:</code> 那一行</b>改成 <code>name: nginx:1.19.1</code>，但它後面接著用 <code>describe</code> 顯示 <code>Image: nginx:1.19.1</code>，兩者對不上：<b>要改的是 <code>image:</code>，不是 <code>name:</code></b>。我兩種都實測了：改 <code>image:</code> 成功（<code>Image: nginx:1.19.1</code>）；改 <code>name:</code> 則被拒絕，<code>error: deployments.apps "nginx" is invalid</code>（container 名字不能含冒號 <code>:</code>）。<span class="src seen">已實測</span></p>
+  <p>要改的是 <code>image:</code>。改 <code>name:</code> 會被拒絕（<code>error: deployments.apps "nginx" is invalid</code>，container 名不能含冒號）。</p>
 </div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl describe deploy nginx | grep -i image</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl describe deploy nginx | grep -i image</code><span>確認 image 已更新。<code>grep -i</code> 不分大小寫。<span class="see"><code>Image:         nginx:1.19.1</code></span></span></div>
 </div>
 <h3>情境二：改 Pod 的 cpu request（會被拒絕）</h3>
-<p><b>CPU request</b> 是「這個 container 至少需要多少 CPU」，細節在 Scheduling 章節，這裡只拿來示範一個重點：<b>Pod 能用 <code>edit</code> 修改的欄位很少</b>。先建一個 Pod，再 <code>edit</code>：</p>
+<p>Pod 能用 <code>edit</code> 改的欄位很少。先建一個 Pod，再試著加 CPU request：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run np --image nginx
 kubectl wait --for=condition=Ready pod/np --timeout=60s
 kubectl edit po np</pre></div>
@@ -325,18 +321,18 @@ kubectl edit po np</pre></div>
 <pre class="diagram">    resources:
       requests:
         cpu: "700m"</pre>
-<p>存檔後 <code>edit</code> 失敗，編輯器會被重新打開，頂端有一大段註解寫著為什麼被拒，其中最重要的一行（原文也有）是：</p>
+<p>存檔後 <code>edit</code> 失敗，編輯器重開，頂端註解寫明原因：</p>
 <pre class="diagram"># * spec: Forbidden: pod updates may not change fields other than `spec.containers[*].image`,
 #   `spec.initContainers[*].image`, `spec.activeDeadlineSeconds`, `spec.tolerations` (only additions...),
 #   `spec.terminationGracePeriodSeconds`</pre>
-<p>意思是：Pod 建立之後，<b>只有少數欄位可以改</b>（image、activeDeadlineSeconds、tolerations 只能新增、terminationGracePeriodSeconds）。cpu request 不在其中。<span class="src seen">已實測</span></p>
+<p>建立後只有 image、<code>activeDeadlineSeconds</code>、tolerations（只能新增）、<code>terminationGracePeriodSeconds</code> 能改，resources 不行。</p>
 <p>離開編輯器後，終端機印出：</p>
 <pre class="diagram">error: pods "np" is invalid
 A copy of your changes has been stored to "/var/folders/.../T/kubectl-edit-3250793947.yaml"
 error: Edit cancelled, no valid changes were saved.</pre>
 <div class="box warn">
   <span class="t">備份檔的位置不是 /tmp</span>
-  <p>原文寫備份在 <code>/tmp/kubectl-edit-xxxx.yaml</code>。<b>在我的 Mac 上它放在 <code>/var/folders/…/T/</code>（macOS 的暫存資料夾）</b>，Linux 才是 <code>/tmp</code>。所以<b>不要照抄路徑</b>，以你終端機印出的那行為準。這也是原文建議「先自己 <code>get -o yaml &gt; 檔案</code>」的原因之一（下面會做）。<span class="src seen">已實測</span></p>
+  <p>macOS 放在 <code>/var/folders/…/T/</code>（Linux 才是 <code>/tmp</code>），以終端機印出的路徑為準。</p>
 </div>
 <p>用備份檔救回你的修改：<code>kubectl replace --force</code> 會<b>刪掉現有的 Pod，再依檔案重建</b>（把路徑換成你螢幕上印的）：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl replace -f 備份檔路徑 --force --grace-period=0
@@ -347,7 +343,7 @@ kubectl describe po np | grep -i cpu</pre></div>
   <div class="row"><code>kubectl wait …</code><span>等新 Pod 好。</span></div>
   <div class="row"><code>kubectl describe po np | grep -i cpu</code><span>確認 cpu request 生效。<span class="see"><b><code>cpu:        700m</code></b></span></span></div>
 </div>
-<p>我實測完全依這個流程，最後 <code>describe</code> 看到 <code>cpu: 700m</code>。（<b>因為是「刪掉再重建」，Pod 的 AGE 會重新計算、IP 也可能不同。</b>）<span class="src seen">已實測</span></p>
+<p>Pod 是刪掉重建，AGE 重算、IP 可能不同。</p>
 <h3>更快的做法：自己先輸出 YAML，改完再 replace</h3>
 <p>如果你<b>已經知道</b>要改的欄位不能直接 <code>edit</code>，跳過一次失敗的編輯，自己先把 YAML 存成檔案：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl get po np -o yaml &gt; np.yaml
@@ -360,7 +356,7 @@ kubectl replace -f np.yaml --force --grace-period=0</pre></div>
 </div>
 <div class="box">
   <span class="t">不加 --force 的 replace 會怎樣</span>
-  <p>我實測：用 <code>get -o yaml</code> 存下來的檔案<b>不加 <code>--force</code></b> 直接 <code>replace</code>，會被拒絕：<code>The Pod "np" is invalid: spec: Forbidden: pod updates may not change fields other than …</code>。<b>要改 Pod 不可變的欄位，一定要 <code>--force</code></b>（先刪再建）。<span class="src seen">已實測</span></p>
+  <p>不加 <code>--force</code> 直接 replace 會被拒絕（<code>pod updates may not change fields other than …</code>）。改不可變欄位一定要 <code>--force</code>。</p>
 </div>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
@@ -390,13 +386,12 @@ kubectl get po pp -o jsonpath='{.spec.containers[0].image}{"\n"}'</pre></div>
   <div class="row"><code>kubectl patch … nginx:1.20 … --dry-run=client -o yaml | grep image:</code><span>預覽。<span class="see">看到 <code>image: nginx:1.20</code></span></span></div>
   <div class="row"><code>kubectl get po pp -o jsonpath=…</code><span>再確認真的沒改。<span class="see">還是 <b><code>nginx:1.19.1</code></b>，沒被改動</span></span></div>
 </div>
-<p>我實測：預覽顯示 <code>nginx:1.20</code>，但實際 image 仍是 <code>nginx:1.19.1</code>。<span class="src seen">已實測</span></p>
 <p>JSON 裡的 <code>name</code> 要寫對 container 的名字。寫錯會怎樣：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl patch po pp -p '{"spec":{"containers":[{"name":"nosuch","image":"nginx:1.21"}]}}'</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl patch … "name":"nosuch" …</code><span><code>name</code> 指到一個不存在的 container。<span class="see"><b><code>The Pod "pp" is invalid: spec.containers: Forbidden: pod updates may not add or remove containers</code></b></span></span></div>
 </div>
-<p>patch 會把 <code>nosuch</code> 當成「要<b>新增</b>一個 container」，而 Pod 不允許新增 container，所以被拒絕，原本的 Pod 沒變。<span class="src seen">已實測</span></p>
+<p>Pod 不允許新增 container，所以被拒絕，Pod 沒變。</p>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
   <p><code>kubectl patch</code> 在考試較少用（打 JSON 比開 <code>edit</code> 慢）。<b>更常用的是 <code>kubectl set image</code>、<code>kubectl scale</code>、<code>kubectl label</code>、<code>kubectl annotate</code></b> 這類「專門改一件事」的指令。</p>
@@ -409,50 +404,50 @@ kubectl get po pp -o jsonpath='{.spec.containers[0].image}{"\n"}'</pre></div>
 <h2 id="pit"><span class="n">09</span>原文的錯誤與版本差異</h2>
 <div class="tbl"><table>
 <tr><th>原文</th><th>問題</th><th>怎麼辦</th></tr>
-<tr><td>edit 範例把 <code>name:</code> 改成 <code>nginx:1.19.1</code></td><td>標示的位置錯。實測改 <code>name:</code> 被拒絕（<code>is invalid</code>），要改的是 <code>image:</code></td><td>改 <code>- image:</code> 那一行</td></tr>
+<tr><td>edit 範例把 <code>name:</code> 改成 <code>nginx:1.19.1</code></td><td>標示的位置錯。改 <code>name:</code> 被拒絕（<code>is invalid</code>），要改的是 <code>image:</code></td><td>改 <code>- image:</code> 那一行</td></tr>
 <tr><td><code>kubectl edit</code> 備份在 <code>/tmp/kubectl-edit-…yaml</code></td><td>Mac 上放在 <code>/var/folders/…/T/</code></td><td>以終端機印出的路徑為準</td></tr>
 <tr><td><code>kubectl delete pod --force --grace-period=0</code></td><td>少了 Pod 名字，報 <code>no name was specified</code></td><td>補上名字</td></tr>
-<tr><td><code>kubectl get all</code> 當作「所有資源」</td><td>看不到 ConfigMap、Secret 等（我實測 0 筆）</td><td>另外用 <code>kubectl get cm,secret</code> 之類補查</td></tr>
+<tr><td><code>kubectl get all</code> 當作「所有資源」</td><td>看不到 ConfigMap、Secret 等</td><td>另外用 <code>kubectl get cm,secret</code> 之類補查</td></tr>
 <tr><td><code>kubectl logs svc/名字</code></td><td>只顯示背後其中一個 Pod 的 log</td><td>要看全部 Pod 的 log，請對 Pod 一個一個看</td></tr>
 <tr><td><code>kubectl set image pod &lt;pod名&gt; &lt;container名&gt;=…</code> 的註解</td><td><code>kubeclt run</code> 錯字</td><td><code>kubectl run</code></td></tr>
-<tr><td><code>alias k=kubectl</code> 與 Tab 補全</td><td>原文指向 Day 03 的 bash 設定（kubeadm 虛擬機）；Mac 是 zsh，且 <code>compdef k=kubectl</code> 這行很容易漏</td><td>本頁 §02 給了 zsh 版並實測</td></tr>
+<tr><td><code>alias k=kubectl</code> 與 Tab 補全</td><td>原文指向 Day 03 的 bash 設定（kubeadm 虛擬機）；Mac 是 zsh</td><td>本頁 §02 給了 zsh 版</td></tr>
 </table></div>
 
 <h2 id="review"><span class="n">10</span>總複習：所有指令</h2>
 <div class="tbl review"><table>
-<tr><th>指令</th><th>做什麼</th><th>回到</th></tr>
-<tr><th colspan="3">查看</th></tr>
-<tr><td><code>kubectl api-resources</code></td><td>列出所有資源種類與縮寫</td><td><a href="#short">§02</a></td></tr>
-<tr><td><code>kubectl get all [-A]</code></td><td>列出常見資源（不含 ConfigMap、Secret 等）</td><td><a href="#get">§03</a></td></tr>
-<tr><td><code>kubectl get 種類 [名字] [-A]</code></td><td>列出某種資源／某個物件／所有 namespace</td><td><a href="#get">§03</a></td></tr>
-<tr><td><code>kubectl get 種類 --no-headers | wc -l</code></td><td>數資源個數</td><td><a href="#get">§03</a></td></tr>
-<tr><td><code>kubectl get 種類 名字 -o yaml|wide</code></td><td>完整 YAML／加顯示 IP 與 Node</td><td><a href="#get">§03</a></td></tr>
-<tr><td><code>kubectl get 種類 名字 -o jsonpath='{.路徑}'</code></td><td>只取一個欄位</td><td><a href="#get">§03</a></td></tr>
-<tr><td><code>kubectl get 種類 --show-labels</code></td><td>顯示標籤</td><td><a href="#get">§03</a></td></tr>
-<tr><td><code>kubectl get 種類 -l key=value</code></td><td>用標籤篩選</td><td><a href="#get">§03</a></td></tr>
-<tr><td><code>kubectl describe 種類 名字</code></td><td>詳細資訊與 Events（排錯第一步）</td><td><a href="#get">§03</a></td></tr>
-<tr><td><code>kubectl explain 欄位路徑</code></td><td>查 YAML 欄位的說明與合法值</td><td><a href="#tips">§06</a></td></tr>
-<tr><td><code>kubectl 指令 -h</code></td><td>看任何指令的用法</td><td><a href="#tips">§06</a></td></tr>
-<tr><th colspan="3">Pod 操作</th></tr>
-<tr><td><code>kubectl run 名字 --image 映像 [--port 80] [--expose]</code></td><td>建 Pod（可順便建 Service）</td><td><a href="#pod">§04</a></td></tr>
-<tr><td><code>kubectl set image pod 名字 container名=新image</code></td><td>更新 Pod 的 image</td><td><a href="#pod">§04</a></td></tr>
-<tr><td><code>kubectl logs 名字 [-c container名] [-f]</code></td><td>看 log（<code>-f</code> 持續輸出，佔住視窗）</td><td><a href="#pod">§04</a></td></tr>
-<tr><td><code>kubectl cp 本機檔 Pod名:路徑</code></td><td>複製檔案進 Pod</td><td><a href="#pod">§04</a></td></tr>
-<tr><td><code>kubectl cp Pod名:路徑 本機檔</code></td><td>複製檔案出 Pod</td><td><a href="#pod">§04</a></td></tr>
-<tr><td><code>kubectl exec -it 名字 -- /bin/sh</code></td><td>開互動 shell</td><td><a href="#pod">§04</a></td></tr>
-<tr><td><code>kubectl exec 名字 -- 指令</code></td><td>在 Pod 裡執行指令</td><td><a href="#pod">§04</a></td></tr>
-<tr><th colspan="3">Service</th></tr>
-<tr><td><code>kubectl expose deploy 名字 --port N --target-port N --name 名字 --type 類型</code></td><td>為現有物件建 Service</td><td><a href="#deploy">§05</a></td></tr>
-<tr><td><code>kubectl create service 類型 名字 --tcp port:targetPort</code></td><td>憑空建 Service（selector 要自己改）</td><td><a href="#deploy">§05</a></td></tr>
-<tr><td><code>kubectl logs svc/名字</code></td><td>看 Service 背後其中一個 Pod 的 log</td><td><a href="#deploy">§05</a></td></tr>
-<tr><th colspan="3">技巧與修改</th></tr>
-<tr><td><code>kubectl 建立指令 --dry-run=client -o yaml &gt; 檔名.yaml</code></td><td>產生 YAML 樣本</td><td><a href="#tips">§06</a></td></tr>
-<tr><td><code>kubectl delete 種類 名字 --force --grace-period=0</code></td><td>強制立即刪除（只在卡住時用）</td><td><a href="#tips">§06</a></td></tr>
-<tr><td><code>kubectl edit 種類/名字</code></td><td>用編輯器改現有物件</td><td><a href="#edit">§07</a></td></tr>
-<tr><td><code>export KUBE_EDITOR=nano</code></td><td>改 <code>edit</code> 用的編輯器（只對目前視窗有效）</td><td><a href="#edit">§07</a></td></tr>
-<tr><td><code>kubectl get 種類 名字 -o yaml &gt; 檔名.yaml</code></td><td>先存成檔案，改好再 replace</td><td><a href="#edit">§07</a></td></tr>
-<tr><td><code>kubectl replace -f 檔名.yaml --force --grace-period=0</code></td><td>先刪再依檔案重建（改不可變欄位用）</td><td><a href="#edit">§07</a></td></tr>
-<tr><td><code>kubectl patch 種類 名字 -p '{JSON}' [--dry-run=client -o yaml]</code></td><td>用 JSON 直接改欄位，可先預覽</td><td><a href="#patch">§08</a></td></tr>
+<tr><th>指令</th><th>做什麼</th></tr>
+<tr><th colspan="2">查看</th></tr>
+<tr><td><code>kubectl api-resources</code></td><td>列出所有資源種類與縮寫</td></tr>
+<tr><td><code>kubectl get all [-A]</code></td><td>列出常見資源（不含 ConfigMap、Secret 等）</td></tr>
+<tr><td><code>kubectl get 種類 [名字] [-A]</code></td><td>列出某種資源／某個物件／所有 namespace</td></tr>
+<tr><td><code>kubectl get 種類 --no-headers | wc -l</code></td><td>數資源個數</td></tr>
+<tr><td><code>kubectl get 種類 名字 -o yaml|wide</code></td><td>完整 YAML／加顯示 IP 與 Node</td></tr>
+<tr><td><code>kubectl get 種類 名字 -o jsonpath='{.路徑}'</code></td><td>只取一個欄位</td></tr>
+<tr><td><code>kubectl get 種類 --show-labels</code></td><td>顯示標籤</td></tr>
+<tr><td><code>kubectl get 種類 -l key=value</code></td><td>用標籤篩選</td></tr>
+<tr><td><code>kubectl describe 種類 名字</code></td><td>詳細資訊與 Events（排錯第一步）</td></tr>
+<tr><td><code>kubectl explain 欄位路徑</code></td><td>查 YAML 欄位的說明與合法值</td></tr>
+<tr><td><code>kubectl 指令 -h</code></td><td>看任何指令的用法</td></tr>
+<tr><th colspan="2">Pod 操作</th></tr>
+<tr><td><code>kubectl run 名字 --image 映像 [--port 80] [--expose]</code></td><td>建 Pod（可順便建 Service）</td></tr>
+<tr><td><code>kubectl set image pod 名字 container名=新image</code></td><td>更新 Pod 的 image</td></tr>
+<tr><td><code>kubectl logs 名字 [-c container名] [-f]</code></td><td>看 log（<code>-f</code> 持續輸出，佔住視窗）</td></tr>
+<tr><td><code>kubectl cp 本機檔 Pod名:路徑</code></td><td>複製檔案進 Pod</td></tr>
+<tr><td><code>kubectl cp Pod名:路徑 本機檔</code></td><td>複製檔案出 Pod</td></tr>
+<tr><td><code>kubectl exec -it 名字 -- /bin/sh</code></td><td>開互動 shell</td></tr>
+<tr><td><code>kubectl exec 名字 -- 指令</code></td><td>在 Pod 裡執行指令</td></tr>
+<tr><th colspan="2">Service</th></tr>
+<tr><td><code>kubectl expose deploy 名字 --port N --target-port N --name 名字 --type 類型</code></td><td>為現有物件建 Service</td></tr>
+<tr><td><code>kubectl create service 類型 名字 --tcp port:targetPort</code></td><td>憑空建 Service（selector 要自己改）</td></tr>
+<tr><td><code>kubectl logs svc/名字</code></td><td>看 Service 背後其中一個 Pod 的 log</td></tr>
+<tr><th colspan="2">技巧與修改</th></tr>
+<tr><td><code>kubectl 建立指令 --dry-run=client -o yaml &gt; 檔名.yaml</code></td><td>產生 YAML 樣本</td></tr>
+<tr><td><code>kubectl delete 種類 名字 --force --grace-period=0</code></td><td>強制立即刪除（只在卡住時用）</td></tr>
+<tr><td><code>kubectl edit 種類/名字</code></td><td>用編輯器改現有物件</td></tr>
+<tr><td><code>export KUBE_EDITOR=nano</code></td><td>改 <code>edit</code> 用的編輯器（只對目前視窗有效）</td></tr>
+<tr><td><code>kubectl get 種類 名字 -o yaml &gt; 檔名.yaml</code></td><td>先存成檔案，改好再 replace</td></tr>
+<tr><td><code>kubectl replace -f 檔名.yaml --force --grace-period=0</code></td><td>先刪再依檔案重建（改不可變欄位用）</td></tr>
+<tr><td><code>kubectl patch 種類 名字 -p '{JSON}' [--dry-run=client -o yaml]</code></td><td>用 JSON 直接改欄位，可先預覽</td></tr>
 </table></div>
 <h3>edit、replace、patch 怎麼選</h3>
 <div class="tbl"><table>
@@ -466,7 +461,7 @@ kubectl get po pp -o jsonpath='{.spec.containers[0].image}{"\n"}'</pre></div>
 
 <div class="pager">
   <a href="day08-09-namespace-service.html">← 上一篇：Namespace 與 Service</a>
-  <span class="off">下一篇：尚未撰寫 →</span>
+  <a href="day11-helm.html">下一篇：Helm：套件管理 →</a>
 </div>
 
 </div>

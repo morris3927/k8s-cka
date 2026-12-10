@@ -74,10 +74,10 @@ pwd</pre></div>
   <div class="row"><code>cd ~/k8s-practice/day06-07</code><span>進到資料夾。後面的 <code>-f 檔名.yaml</code> 都在這裡執行。</span></div>
   <div class="row"><code>pwd</code><span>確認所在位置。<span class="see"><code>/Users/你的帳號/k8s-practice/day06-07</code></span></span></div>
 </div>
-<p><b>每次開新的終端機視窗，先 <code>cd ~/k8s-practice/day06-07</code>。</b> 另外這篇會連續建立、刪除很多物件，每一節開頭我都會先清掉上一節的東西，避免互相干擾（原因在 §03 會看到）。</p>
+<p><b>每次開新終端機，先 <code>cd ~/k8s-practice/day06-07</code>。</b> 多數節結尾會刪掉該節建的物件（§02 的 Pod 先留著，§03 要用）。</p>
 
 <h2 id="label"><span class="n">02</span>Label：貼在物件上的標籤</h2>
-<p><b>Label</b> 是貼在物件上的 <code>key: value</code> 標籤，用來<b>辨識</b>與<b>分類</b>物件。K8s 幾乎所有資源都能貼 label，寫在 <code>metadata.labels</code>。後面的 ReplicaSet、Deployment、Service 都是靠 label 找到它要管理的 Pod，所以先弄懂它。</p>
+<p><b>Label</b> 是貼在物件上的 <code>key: value</code> 標籤，寫在 <code>metadata.labels</code>。ReplicaSet、Deployment、Service 都靠 label 找到要管的 Pod。</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; label-test.yaml &lt;&lt;'EOF'
 apiVersion: v1
 kind: Pod
@@ -109,7 +109,6 @@ kubectl get pod -l app=nginx,tier=backend</pre></div>
   <div class="row"><code>kubectl get pod -l app=nginx,tier=frontend</code><span>多個條件用逗號隔開，表示「<b>而且</b>」，全部符合才列出。<span class="see"><code>label-test</code></span></span></div>
   <div class="row"><code>kubectl get pod -l app=nginx,tier=backend</code><span><code>tier=backend</code> 不符合。<span class="see"><code>No resources found in default namespace.</code></span></span></div>
 </div>
-<p>原文貼出的 <code>--show-labels</code> 輸出只有 <code>app=nginx</code>，但 YAML 其實設了兩個標籤，實際會兩個都顯示（上面是我的實測）。<span class="src seen">已實測</span></p>
 <h3>用指令貼、改、刪 label</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run label-test2 --image nginx -l app=nginx,tier=frontend
 kubectl label pod label-test2 env=dev
@@ -125,14 +124,13 @@ kubectl get pod label-test2 --show-labels</pre></div>
   <div class="row"><code>kubectl label pod label-test2 env-</code><span><b>key 後面加減號 <code>-</code></b> 表示刪除這個標籤。<span class="see"><code>pod/label-test2 unlabeled</code></span></span></div>
   <div class="row"><code>kubectl get pod label-test2 --show-labels</code><span>確認。<span class="see">LABELS 只剩 <code>app=nginx,tier=frontend</code>，<code>env</code> 不見了</span></span></div>
 </div>
-<p>原文指令 <code>kubctl run …</code> 少了一個 <code>e</code>（<code>kubctl</code>），照抄會 <code>command not found</code>，我實測確認。<span class="src seen">已實測</span></p>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
-  <p><code>kubectl label &lt;種類&gt; &lt;名字&gt; key=value</code>、<code>--overwrite</code>、結尾的 <code>key-</code> 刪除，還有 <code>-l</code> 篩選與 <code>--show-labels</code>，都會在 Scheduling（<code>nodeSelector</code> 要先替 Node 貼 label）與 Service 題目裡反覆用到。</p>
+  <p><code>label</code>、<code>--overwrite</code>、<code>key-</code>、<code>-l</code> 會在 <code>nodeSelector</code> 與 Service 題目反覆用到。</p>
 </div>
 
 <h2 id="rs"><span class="n">03</span>ReplicaSet：維持固定數量的 Pod</h2>
-<p><b>ReplicaSet</b> 的工作很單純：你說「我要 N 個長這樣的 Pod」，它就負責讓叢集裡<b>永遠剛好有 N 個</b>。三個概念：</p>
+<p><b>ReplicaSet</b>：你說「我要 N 個這樣的 Pod」，它就讓叢集裡永遠剛好有 N 個。三個概念：</p>
 <div class="tbl"><table>
 <tr><th>名詞</th><th>意思</th><th>YAML 欄位</th></tr>
 <tr><td>desired number</td><td>你想要幾個 Pod</td><td><code>spec.replicas</code></td></tr>
@@ -141,7 +139,7 @@ kubectl get pod label-test2 --show-labels</pre></div>
 </table></div>
 <div class="box warn">
   <span class="t">一個先講清楚的陷阱：它靠 label 認 Pod，不管 Pod 是誰建的</span>
-  <p>先<b>不要</b>清掉上一節的 Pod（<code>label-test</code>、<code>label-test2</code> 都帶 <code>app=nginx</code>），直接建一個 selector 也是 <code>app=nginx</code> 的 ReplicaSet，看會發生什麼事。</p>
+  <p>先<b>不要</b>清掉上一節的 Pod（都帶 <code>app=nginx</code>），直接建 selector 也是 <code>app=nginx</code> 的 ReplicaSet：</p>
 </div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; nginx-rs.yaml &lt;&lt;'EOF'
 apiVersion: apps/v1
@@ -175,12 +173,12 @@ kubectl get pod -l app=nginx -o jsonpath='{range .items[*]}{.metadata.name}{" ow
   <div class="row"><code>kubectl get pod -l app=nginx</code><span>列出帶 <code>app=nginx</code> 的 Pod。<span class="see"><b>只有 1 個新的 <code>nginx-rs-xxxxx</code>，加上你先前手動建的 <code>label-test</code>、<code>label-test2</code>，共 3 個</b></span></span></div>
   <div class="row"><code>… -o jsonpath='{range …}{.metadata.ownerReferences[0].name}…'</code><span>逐一印出每個 Pod 的「主人」（<code>ownerReferences</code>：誰在管我）。<span class="see"><b>三個 Pod 的 owner 都是 <code>nginx-rs</code></b></span></span></div>
 </div>
-<p>結果：ReplicaSet 一看到場上已經有 2 個符合 <code>app=nginx</code> 的 Pod，就把它們當成自己的，<b>只多建了 1 個</b>就湊滿 3 個。你手動建的 Pod 被「認領」了，而且它們的 owner 現在是 <code>nginx-rs</code>，刪掉 ReplicaSet 就會連它們一起被刪。<span class="src seen">已實測</span></p>
+<p>結果：ReplicaSet 把場上 2 個符合的 Pod 當成自己的，<b>只多建 1 個</b>；刪掉 ReplicaSet 會連它們一起刪。</p>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
-  <p>這是考試排錯題的經典：<b>Pod 的數量不對、或是莫名被刪掉</b>，先看 <code>kubectl get pod --show-labels</code> 與 <code>ownerReferences</code>，確認是不是 label 撞到別的控制器。</p>
+  <p>Pod 數量不對或莫名被刪，先看 <code>--show-labels</code> 與 <code>ownerReferences</code>。</p>
 </div>
-<p>現在清掉，從乾淨狀態重做一次正常流程：</p>
+<p>清掉，從乾淨狀態重做：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete rs nginx-rs
 kubectl delete pod label-test label-test2
 kubectl apply -f nginx-rs.yaml
@@ -202,7 +200,6 @@ kubectl get pod -l app=nginx</pre></div>
   <div class="row"><code>kubectl delete pod &lt;pod名&gt;</code><span>刪掉一個 Pod。</span></div>
   <div class="row"><code>kubectl get pod -l app=nginx</code><span>再看一次。<span class="see"><b>還是 3 個</b>：被刪的消失，一個 AGE 只有幾秒的新 Pod 補上</span></span></div>
 </div>
-<p>我實測：刪掉 <code>nginx-rs-dmmq9</code> 後，5 秒內出現新的 <code>nginx-rs-qsnwm</code>（AGE 6 秒），另外兩個的 AGE 是 12 秒。<span class="src seen">已實測</span></p>
 <h3>調整數量：kubectl scale</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl scale rs nginx-rs --replicas 5
 kubectl get rs nginx-rs
@@ -215,10 +212,9 @@ kubectl get pod -l app=nginx</pre></div>
   <div class="row"><code>kubectl scale rs nginx-rs --replicas 2</code><span>縮到 2。</span></div>
   <div class="row"><code>kubectl get pod -l app=nginx</code><span>現有 Pod 數。<span class="see">2 個（多的被刪）</span></span></div>
 </div>
-<p><span class="src seen">已實測</span></p>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
-  <p><code>kubectl scale &lt;種類&gt; &lt;名字&gt; --replicas N</code> 是考試最常見的一行題。Deployment、StatefulSet、ReplicaSet 都能用。</p>
+  <p><code>kubectl scale &lt;種類&gt; &lt;名字&gt; --replicas N</code> 是考試最常見的一行題。</p>
 </div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete rs nginx-rs</pre></div>
 <div class="explain">
@@ -226,7 +222,7 @@ kubectl get pod -l app=nginx</pre></div>
 </div>
 
 <h2 id="deploy"><span class="n">04</span>Deployment：ReplicaSet 加上「更新」</h2>
-<p><b>Deployment</b> 可以看成「會更新版本的 ReplicaSet」：ReplicaSet 有的功能它都有，另外多了 <b>Rolling Update</b>（逐步汰換舊版 Pod）。實務上幾乎不會單獨用 ReplicaSet，都是建 Deployment，由它<b>自動建 ReplicaSet</b>。YAML 跟 ReplicaSet 幾乎一樣，只差 <code>kind</code>：</p>
+<p><b>Deployment</b> 是「會更新版本的 ReplicaSet」，多了 <b>Rolling Update</b>；實務上都建 Deployment，由它自動建 ReplicaSet。YAML 跟 ReplicaSet 只差 <code>kind</code>：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; nginx-deploy.yaml &lt;&lt;'EOF'
 apiVersion: apps/v1
 kind: Deployment
@@ -263,10 +259,9 @@ kubectl get pod -l app=nginx</pre></div>
   <div class="row"><code>kubectl create deployment d1 --image nginx --replicas 3</code><span>建一個叫 <code>d1</code> 的 Deployment。</span></div>
   <div class="row"><code>--dry-run=client -o yaml</code><span><b>不真的建立</b>，只印出「如果建立，YAML 會長怎樣」。可以導向檔案（<code>&gt; d1.yaml</code>）再編輯。<span class="see">一份完整的 Deployment YAML</span></span></div>
 </div>
-<p>原文寫 <code>--dry-run</code>（沒有 <code>=client</code>）。新版 kubectl 還能跑，但會印警告 <code>--dry-run is deprecated and can be replaced with --dry-run=client.</code>，所以直接寫完整的。<span class="src seen">已實測</span></p>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
-  <p><code>kubectl create deployment … --dry-run=client -o yaml &gt; 檔名.yaml</code> 是考試<b>最重要的技巧之一</b>：先產樣本，再用 vim 小改，比從頭手寫快很多。</p>
+  <p><code>kubectl create deployment … --dry-run=client -o yaml &gt; 檔名.yaml</code> 是考試最重要的技巧之一：先產樣本再小改，比手寫快。</p>
 </div>
 <h3>調整數量與更新 image</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl scale deploy nginx-deploy --replicas 5
@@ -285,12 +280,12 @@ kubectl describe deployment nginx-deploy | grep Image:</pre></div>
   <div class="row"><code>kubectl rollout status …</code><span>等滾動更新完成。<span class="see"><code>successfully rolled out</code></span></span></div>
   <div class="row"><code>kubectl describe deployment nginx-deploy | grep Image:</code><span>看目前的 image。<span class="see"><code>Image:  nginx:1.14.2</code></span></span></div>
 </div>
-<p>如果照字面把等號左邊寫成舊 image，會怎樣？我實測：</p>
+<p>等號左邊寫成舊 image 會怎樣？</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl set image deployment nginx-deploy nginx:latest=nginx:1.15</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl set image deployment nginx-deploy nginx:latest=nginx:1.15</code><span>左邊寫成「舊 image」，而不是 container 名字。<span class="see"><b><code>error: unable to find container named "nginx:latest"</code></b></span></span></div>
 </div>
-<p>原文也特別提醒這點。錯誤訊息很清楚：它在找「名字叫 <code>nginx:latest</code> 的 container」。<b>不確定 container 名字時</b>，用 <code>kubectl get deploy nginx-deploy -o jsonpath='{.spec.template.spec.containers[*].name}'</code> 查。<span class="src seen">已實測</span></p>
+<p>不確定 container 名字時：<code>kubectl get deploy nginx-deploy -o jsonpath='{.spec.template.spec.containers[*].name}'</code>。</p>
 <h3>Deployment 底下的 ReplicaSet</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl get rs</pre></div>
 <div class="explain">
@@ -299,14 +294,14 @@ kubectl describe deployment nginx-deploy | grep Image:</pre></div>
 <pre class="diagram">NAME                      DESIRED   CURRENT   READY   AGE
 nginx-deploy-69b9cdbbdd   0         0         0       37s
 nginx-deploy-d84d7fc76    5         5         5       28s</pre>
-<p>每次更新 Pod 的內容（例如 image），Deployment 就建一個<b>新的 ReplicaSet</b>，把新的調成 5、舊的調成 0。<b>舊的 ReplicaSet 不刪掉</b>，留著給 §09 的 rollback 用。（雜湊字串每次不同，不用對。）<span class="src seen">已實測</span></p>
+<p>每次更新 Pod 內容就建一個<b>新的 ReplicaSet</b>（新的 5、舊的 0）；舊的留給 §09 rollback 用。</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete deploy nginx-deploy</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl delete deploy nginx-deploy</code><span>清掉，進下一節。</span></div>
 </div>
 
 <h2 id="sts"><span class="n">05</span>StatefulSet：有身份、有儲存的 Pod</h2>
-<p>先分兩個詞：<b>Stateless（無狀態）</b> 的程式，每次請求都獨立，例如網頁伺服器；<b>Stateful（有狀態）</b> 的程式要記住資料，例如資料庫。Deployment 適合 stateless；stateful 就用 <b>StatefulSet</b>，它多提供：</p>
+<p><b>Stateless</b>（如網頁伺服器）用 Deployment；<b>Stateful</b>（如資料庫）用 <b>StatefulSet</b>，它多提供：</p>
 <div class="tbl"><table>
 <tr><th>特性</th><th>意思</th></tr>
 <tr><td>固定的名字</td><td>Pod 叫 <code>web-0</code>、<code>web-1</code>、<code>web-2</code>，不是隨機字串；重建後名字不變</td></tr>
@@ -315,9 +310,9 @@ nginx-deploy-d84d7fc76    5         5         5       28s</pre>
 </table></div>
 <div class="box warn">
   <span class="t">先講一個環境的問題</span>
-  <p>原文與官方範例用的 image 是 <code>registry.k8s.io/nginx-slim:0.21</code>。我在 Apple Silicon（arm64）的 kind 上照跑，Pod 變成 <b><code>Error</code></b>，<code>kubectl logs</code> 顯示 <code>nginx: [error] failed to initialize Lua VM in /etc/nginx/nginx.conf:117</code>。我進那個 image 跑 <code>uname -m</code> 得到 <code>x86_64</code>，所以它是 x86 版本、在 arm64 上靠模擬在跑；<b>Lua VM 失敗是不是模擬造成的，我沒有進一步驗證</b>。下面改用一般的 <code>nginx</code> image，其餘跟官方範例相同，在 Mac 上就能跑。<span class="src seen">已實測</span></p>
+  <p>官方範例 image 是 x86 版，在 Apple Silicon 的 kind 上 Pod 會 <code>Error</code>，下面改用 <code>nginx</code>（詳見「原文的錯誤」）。</p>
 </div>
-<p>StatefulSet 需要一個 <b>Headless Service</b>（<code>clusterIP: None</code> 的 Service，Service 那篇會細講）來提供 Pod 的固定網路名稱，所以兩份資源放同一個檔案，中間用 <code>---</code> 隔開：</p>
+<p>StatefulSet 需要 <b>Headless Service</b>（<code>clusterIP: None</code>）提供固定的網路名稱，兩份資源放同一檔，用 <code>---</code> 隔開：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; sts.yaml &lt;&lt;'EOF'
 apiVersion: v1
 kind: Service
@@ -379,14 +374,14 @@ kubectl get pod -l app=nginx-sts -w</pre></div>
 [t= 8s] web-0:1/1:Running   web-1:0/1:Pending          ← web-0 Ready 了才建 web-1
 [t=14s] web-0:1/1:Running   web-1:1/1:Running   web-2:0/1:Pending
 [t=20s] web-0:1/1:Running   web-1:1/1:Running   web-2:1/1:Running</pre>
-<p><b>一個 Ready 才建下一個</b>，跟 Deployment 同時建好幾個不同。<span class="src seen">已實測</span></p>
+<p><b>一個 Ready 才建下一個</b>，跟 Deployment 同時建好幾個不同。</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl get sts web
 kubectl get pvc</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl get sts web</code><span>看 StatefulSet（<code>sts</code> 是縮寫）。<span class="see"><code>READY 3/3</code></span></span></div>
   <div class="row"><code>kubectl get pvc</code><span>列出 PersistentVolumeClaim（Pod 向叢集「申請儲存空間」的單子，<code>pvc</code> 是縮寫）。<span class="see">三筆 <b><code>www-web-0</code>、<code>www-web-1</code>、<code>www-web-2</code></b>，STATUS <code>Bound</code>、CAPACITY <code>1Gi</code>、STORAGECLASS <code>standard</code></span></span></div>
 </div>
-<p>PVC 的名字是「樣板名 <code>www</code> + Pod 名」，每個 Pod 各一個。在 kind 上，<code>standard</code> 這個 StorageClass 會自動替你準備儲存空間。<span class="src seen">已實測</span></p>
+<p>PVC 名字是「<code>www</code> + Pod 名」，每個 Pod 各一個。</p>
 <h3>驗證：Pod 重建，名字與資料都還在</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl exec web-0 -- sh -c 'echo hello-from-web-0 &gt; /usr/share/nginx/html/data.txt'
 kubectl get pod web-0 -o jsonpath='{.status.podIP}{"\n"}'
@@ -402,8 +397,8 @@ kubectl exec web-0 -- cat /usr/share/nginx/html/data.txt</pre></div>
   <div class="row"><code>kubectl get pod web-0 -o jsonpath=…</code><span>再取一次 IP。<span class="see"><b>IP 變了</b>（我得到 <code>10.244.0.70</code>），<b>名字還是 <code>web-0</code></b></span></span></div>
   <div class="row"><code>kubectl exec web-0 -- cat …/data.txt</code><span>讀剛剛寫的檔案。<span class="see"><b><code>hello-from-web-0</code></b>，資料還在</span></span></div>
 </div>
-<p>IP 變了、名字沒變、資料還在，這就是 StatefulSet 對資料庫的價值。<span class="src seen">已實測</span></p>
-<h3>縮減時從編號大的開始，PVC 不會被刪</h3>
+<p>IP 變、名字沒變、資料還在，這就是 StatefulSet 對資料庫的價值。</p>
+<details class="more"><summary>延伸：StatefulSet 縮減時從編號大的開始，PVC 不會被刪</summary>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl scale sts web --replicas 1
 kubectl get pod -l app=nginx-sts
 kubectl get pvc</pre></div>
@@ -412,10 +407,11 @@ kubectl get pvc</pre></div>
   <div class="row"><code>kubectl get pod -l app=nginx-sts</code><span>看剩誰（等幾秒）。<span class="see">只剩 <b><code>web-0</code></b>；先被關掉的是編號最大的 <code>web-2</code></span></span></div>
   <div class="row"><code>kubectl get pvc</code><span>看儲存空間。<span class="see"><b>三個 PVC 都還在</b>（<code>www-web-0/1/2</code> 都是 <code>Bound</code>）</span></span></div>
 </div>
-<p>縮減不會刪資料：之後再 scale 回來，<code>web-1</code>、<code>web-2</code> 會接回原本的 PVC。這是 K8s 預設設計，防止誤刪資料。<span class="src seen">已實測</span></p>
+<p>之後 scale 回來，<code>web-1</code>、<code>web-2</code> 會接回原本的 PVC。</p>
+</details>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
-  <p>StatefulSet 與 PVC 屬於 Storage 章節的範圍。<b>PVC 在 StatefulSet 被刪除後預設也不會自動刪</b>，要手動 <code>kubectl delete pvc</code>。</p>
+  <p>StatefulSet 與 PVC 屬於 Storage 章節；<b>刪除 StatefulSet 後 PVC 預設不會自動刪</b>，要手動刪。</p>
 </div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete -f sts.yaml
 kubectl delete pvc --all</pre></div>
@@ -431,7 +427,7 @@ kubectl delete pvc --all</pre></div>
 <tr><td><code>Recreate</code></td><td><b>先把舊 Pod 全部關掉</b>，再建新 Pod</td><td>中間一段時間沒有任何 Pod 可用（downtime）</td></tr>
 <tr><td><code>RollingUpdate</code></td><td>先建一個新的，好了再關一個舊的，一個一個換</td><td>更新期間新舊版本同時存在，但不中斷</td></tr>
 </table></div>
-<p>先用 Recreate 建一個 Deployment，然後更新 image 看過程：</p>
+<p>先用 Recreate 建 Deployment，再更新 image：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; nginx.yaml &lt;&lt;'EOF'
 apiVersion: apps/v1
 kind: Deployment
@@ -462,7 +458,7 @@ kubectl rollout status deploy/nginx --timeout=120s</pre></div>
   <div class="row"><code>kubectl apply -f nginx.yaml</code><span>建立。<span class="see"><code>deployment.apps/nginx created</code></span></span></div>
   <div class="row"><code>kubectl rollout status deploy/nginx --timeout=120s</code><span>等完成。<span class="see"><code>successfully rolled out</code></span></span></div>
 </div>
-<p>原文用 <code>kubectl set image … &amp;&amp; kubectl get pods -w</code>，輸出會很長。我改成「更新後每秒印一次所有 Pod 的狀態」，一樣看得清楚：</p>
+<p>改成「更新後每秒印一次所有 Pod 的狀態」：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl set image deployment/nginx nginx=nginx:1.16
 for i in 1 2 3 4 5 6; do echo "[t=$i]"; kubectl get pods --no-headers | awk '{print "  "$1, $2, $3}' | sort; sleep 1; done</pre></div>
 <div class="explain">
@@ -481,8 +477,8 @@ for i in 1 2 3 4 5 6; do echo "[t=$i]"; kubectl get pods --no-headers | awk '{pr
   nginx-56f9f997c4-7vw85 0/1 ContainerCreating   ← 新的三個才開始建
   nginx-56f9f997c4-97xgb 0/1 ContainerCreating
   nginx-56f9f997c4-q2v5s 0/1 ContainerCreating</pre>
-<p><b>舊 Pod 全部同時關掉，然後才建新的</b>。這段空窗期使用者連不到服務。<span class="src seen">已實測</span></p>
-<p>改成 RollingUpdate。直接在 <code>nginx.yaml</code> 把 <code>Recreate</code> 換成 <code>RollingUpdate</code>（或乾脆刪掉 <code>strategy</code> 那兩行）再 apply。我用 <code>sed</code> 產生一份新檔：</p>
+<p><b>舊 Pod 全部同時關掉，然後才建新的</b>。這段空窗期使用者連不到服務。</p>
+<p>改成 RollingUpdate（<code>sed</code> 換掉策略，存成新檔）：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>sed 's/type: Recreate/type: RollingUpdate/' nginx.yaml &gt; nginx-rolling.yaml
 kubectl rollout status deploy/nginx --timeout=120s
 kubectl apply -f nginx-rolling.yaml
@@ -507,14 +503,14 @@ for i in 1 2 3 4 5 6 7 8 9; do echo "[t=$i]"; kubectl get pods --no-headers | aw
   nginx-69b9cdbbdd-2tw4h 1/1 Running
   nginx-69b9cdbbdd-856th 1/1 Running
   nginx-69b9cdbbdd-hxwxb 1/1 Running</pre>
-<p><b>任何一秒都至少有 2 到 3 個 Pod 在服務</b>，新舊交替，這就是 zero-downtime。<span class="src seen">已實測</span></p>
+<p><b>任何一秒都至少有 2 到 3 個 Pod 在服務</b>，新舊交替，這就是 zero-downtime。</p>
 <div class="box">
   <span class="t"><code>apply</code> 與 <code>set image</code> 的差別</span>
-  <p>兩個都能更新 image。<b><code>kubectl set image</code> 只改叢集裡的物件，你的 YAML 檔不會跟著變</b>；之後有人再 <code>apply</code> 舊檔，image 就被改回去（剛才的 <code>1.16 → nginx</code> 就是這樣）。想讓檔案與叢集一致，改檔案再 <code>apply</code>。考試時為了速度，<code>set image</code> 很常用。</p>
+  <p><code>set image</code> 只改叢集、不改 YAML 檔；之後 <code>apply</code> 舊檔 image 會被改回去。要一致就改檔案再 <code>apply</code>。</p>
 </div>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
-  <p><code>strategy.type</code> 預設是 <code>RollingUpdate</code>；題目要求「更新時不能有 downtime」就用它，「必須全部換掉才能上線」才用 <code>Recreate</code>。</p>
+  <p>預設是 <code>RollingUpdate</code>；題目要求「不能有 downtime」用它，「必須全部換掉才上線」才用 <code>Recreate</code>。</p>
 </div>
 
 <h2 id="surge"><span class="n">07</span>控制滾動更新的速度：maxSurge、maxUnavailable、minReadySeconds</h2>
@@ -524,7 +520,7 @@ for i in 1 2 3 4 5 6 7 8 9; do echo "[t=$i]"; kubectl get pods --no-headers | aw
 <tr><td><code>maxUnavailable</code></td><td>更新時最多可以有幾個 Pod <b>不可用</b>（整數或 %）</td><td><code>0</code> → 永遠至少 3 個可用</td></tr>
 <tr><td><code>minReadySeconds</code></td><td>新 Pod 變 Ready 之後，再<b>等幾秒</b>才算數、才換下一個</td><td><code>5</code> → 每個多等 5 秒</td></tr>
 </table></div>
-<p>用最保守的組合測試：<code>maxSurge: 1</code>、<code>maxUnavailable: 0</code>、<code>minReadySeconds: 5</code>，意思是「先多開一個，確定新的穩了，才關一個舊的」。</p>
+<p>用最保守的組合：先多開一個，確定新的穩了，才關一個舊的。</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; surge.yaml &lt;&lt;'EOF'
 apiVersion: apps/v1
 kind: Deployment
@@ -566,25 +562,25 @@ for i in $(seq 1 18); do kubectl get pods -l app=surge --no-headers -o custom-co
   <div class="row"><code>-o custom-columns=D:…deletionTimestamp,R:…ready</code><span>自訂輸出：只印出「是否正在被刪除」與「是否 Ready」兩欄。</span></div>
   <div class="row"><code>awk '… END{printf …}'</code><span>統計：總共幾個、Terminating 幾個、Ready 幾個、未 Ready 幾個。（長指令，貼上就好，不必看懂 awk。）</span></div>
 </div>
-<p>我把相同的狀態合併後，變化是這樣：</p>
+<p>合併相同狀態後的變化：</p>
 <pre class="diagram">t=1   總數=4 (Terminating=0, Ready=3, 未Ready=1)   ← 多開 1 個新的(總數 = 3+1)，舊的 3 個全部還在
 t=2   總數=4 (Terminating=0, Ready=4, 未Ready=0)   ← 新的 Ready 了，但要再等 minReadySeconds
 t=10  總數=5 (Terminating=1, Ready=3, 未Ready=1)   ← 才關 1 個舊的(Terminating)，同時開下一個新的
 t=11  總數=4 (Terminating=0, Ready=4, 未Ready=0)
 t=14  總數=4 (Terminating=1, Ready=3, 未Ready=0)
 t=15  總數=3 (Terminating=0, Ready=3, 未Ready=0)   ← 完成</pre>
-<p><b>Ready 的 Pod 從頭到尾沒有低於 3 個</b>，符合 <code>maxUnavailable: 0</code>。「總數=5」那一行包含 1 個正在 Terminating 的舊 Pod，不算違反 <code>maxSurge: 1</code>（沒被刪除的 Pod 最多是 4 個）。整個過程比預設慢，因為每個新 Pod 都要多等 5 秒。<span class="src seen">已實測</span></p>
-<p>原文說 <code>maxSurge</code> 與 <code>maxUnavailable</code> 不能同時是 0。我實測把兩個都設成 0：</p>
+<p><b>Ready 的 Pod 從頭到尾不低於 3 個</b>；每個新 Pod 多等 5 秒，所以比預設慢。</p>
+<details class="more"><summary>延伸：maxSurge 與 maxUnavailable 不能同時是 0</summary>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>sed 's/maxSurge: 1/maxSurge: 0/' surge.yaml &gt; bad-surge.yaml
 kubectl apply -f bad-surge.yaml</pre></div>
 <div class="explain">
   <div class="row"><code>sed 's/maxSurge: 1/maxSurge: 0/' surge.yaml &gt; bad-surge.yaml</code><span>把 <code>maxSurge</code> 改成 0，<code>maxUnavailable</code> 本來就是 0，輸出成另一份檔案。</span></div>
   <div class="row"><code>kubectl apply -f bad-surge.yaml</code><span>嘗試套用。<span class="see"><b><code>The Deployment "surge" is invalid: spec.strategy.rollingUpdate.maxUnavailable: Invalid value: 0: may not be 0 when </code>maxSurge<code> is 0</code></b></span></span></div>
 </div>
-<p>道理很直覺：兩個都是 0 表示「不能多開、也不能少一個」，那就永遠沒辦法換第一個 Pod。<span class="src seen">已實測</span></p>
+<p>兩個都是 0 表示不能多開也不能少一個，永遠換不了第一個 Pod，所以被拒絕。</p></details>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
-  <p>百分比也可以，例如 <code>maxSurge: 25%</code>（K8s 預設值就是 25% 與 25%）。題目若要求「更新時不能降低可用 Pod 數」，就是 <code>maxUnavailable: 0</code>。</p>
+  <p>預設 <code>maxSurge</code>、<code>maxUnavailable</code> 都是 25%。題目要求「更新時不能降低可用 Pod 數」就是 <code>maxUnavailable: 0</code>。</p>
 </div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete deploy surge</pre></div>
 <div class="explain">
@@ -592,12 +588,12 @@ kubectl apply -f bad-surge.yaml</pre></div>
 </div>
 
 <h2 id="history"><span class="n">08</span>更新歷史：rollout history 與 CHANGE-CAUSE</h2>
-<p>每次更新 Deployment，K8s 會記一筆 <b>revision（版本編號）</b>。先看目前的紀錄（沿用 §06 的 <code>nginx</code> Deployment，那裡更新過兩次）：</p>
+<p>每次更新 Deployment，K8s 會記一筆 <b>revision</b>。先看目前的紀錄（沿用 §06 的 <code>nginx</code>，更新過兩次）：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl rollout history deploy nginx</pre></div>
 <div class="explain">
-  <div class="row"><code>kubectl rollout history deploy nginx</code><span>列出這個 Deployment 的更新歷史。<span class="see">REVISION 與 CHANGE-CAUSE 兩欄；我的是 <code>2</code>、<code>3</code> 兩筆，CHANGE-CAUSE 目前都是 <code>&lt;none&gt;</code></span></span></div>
+  <div class="row"><code>kubectl rollout history deploy nginx</code><span>列出這個 Deployment 的更新歷史。<span class="see">REVISION 與 CHANGE-CAUSE 兩欄；有 <code>2</code>、<code>3</code> 兩筆，CHANGE-CAUSE 都是 <code>&lt;none&gt;</code></span></span></div>
 </div>
-<p><code>CHANGE-CAUSE</code> 是「這次為什麼更新」的備註，<b>K8s 不會自己填</b>，要自己用 <code>annotate</code> 標記。先更新一次，再標記：</p>
+<p><code>CHANGE-CAUSE</code> 是「為什麼更新」的備註，<b>K8s 不會自己填</b>，要用 <code>annotate</code> 標記。先更新一次再標記：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl set image deployment/nginx nginx=nginx:1.15
 kubectl rollout status deploy/nginx --timeout=120s
 kubectl annotate deployment/nginx kubernetes.io/change-cause="Rollout to 1.15"
@@ -612,16 +608,15 @@ kubectl rollout history deploy nginx</pre></div>
 2         &lt;none&gt;
 3         &lt;none&gt;
 4         Rollout to 1.15</pre>
-<p>我的實測：§06 結束時只有 revision 2（<code>nginx:1.16</code>）、3（<code>nginx</code>）兩筆；這次更新到 <code>nginx:1.15</code> 是<b>從沒用過的版本</b>，所以新增 revision 4，並帶著剛標記的備註。<b>如果回到以前用過的版本，K8s 不會新增，而是把舊的那一筆「搬」到最新編號</b>，下一節會親眼看到。<span class="src seen">已實測</span></p>
+<p>更新到沒用過的 <code>nginx:1.15</code> 新增 revision 4。<b>回到用過的版本時不新增，而是把舊的那筆「搬」到最新編號</b>，下一節會看到。</p>
 <p>想看某一個 revision 的完整內容（image、標籤、annotation）：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl rollout history deploy nginx --revision=4</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl rollout history deploy nginx --revision=4</code><span>看 revision 4 當時的 Pod 樣板（換成你自己的編號）。<span class="see"><code>Annotations: kubernetes.io/change-cause: Rollout to 1.15</code>、<code>Image: nginx:1.15</code></span></span></div>
 </div>
-<p><span class="src seen">已實測</span></p>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
-  <p><code>kubectl rollout history deploy &lt;名字&gt; [--revision=N]</code> 與 <code>kubernetes.io/change-cause</code> 這個 annotation key 是<b>考試會直接要求你標記的東西</b>。忘記 key 怎麼寫時，去官方文件的 Deployment 頁面搜尋 <code>change-cause</code>（原文也這樣建議）。</p>
+  <p><code>kubernetes.io/change-cause</code> 考試會直接要求標記；忘了 key 就在官方文件搜尋 <code>change-cause</code>。</p>
 </div>
 
 <h2 id="rollback"><span class="n">09</span>Rollback：退回上一版，與 restart</h2>
@@ -639,21 +634,21 @@ kubectl rollout history deploy nginx</pre></div>
 2         &lt;none&gt;
 4         Rollout to 1.15
 5         &lt;none&gt;</pre>
-<p>退回前最新是 4（<code>1.15</code>），上一個是 3（<code>nginx</code>）。退回後 3 消失，同樣內容在最新編號 5 重新出現：這就是前面說的「搬」。<span class="src seen">已實測</span></p>
-<p>那行警告的意思：你當初是用 <code>kubectl apply</code> 建這個 Deployment 的，K8s 記錄了當時的 YAML（<code>last-applied-configuration</code>）。<code>undo</code> 不會更新這個記錄，之後再 <code>apply</code> 舊 YAML，可能把 image 又改回去。<b>所以重要環境的 rollback，更保險的做法是改 YAML 檔再 <code>apply</code></b>，警告裡也是這樣建議。<span class="src seen">已實測</span></p>
+<p>退回後 3 消失，同樣內容在最新編號 5 重新出現。</p>
+<p>警告是說：<code>undo</code> 不會更新 <code>apply</code> 記錄的 YAML，之後再 <code>apply</code> 舊檔 image 可能被改回去；重要環境改 YAML 再 <code>apply</code>。</p>
 <h3>退回指定的版本：--to-revision</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl rollout undo deployment/nginx --to-revision=2
 kubectl rollout status deploy/nginx --timeout=120s
 kubectl get deploy nginx -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
 kubectl rollout history deploy nginx</pre></div>
 <div class="explain">
-  <div class="row"><code>kubectl rollout undo deployment/nginx --to-revision=2</code><span>退回<b>指定的</b> revision 2，不是「上一個」。我的 revision 2 是 §06 更新的 <code>nginx:1.16</code>；<b>你的編號可能不同，先用 <code>--revision=N</code> 看過再退</b>。<span class="see"><code>deployment.apps/nginx rolled back</code></span></span></div>
+  <div class="row"><code>kubectl rollout undo deployment/nginx --to-revision=2</code><span>退回<b>指定的</b> revision 2，不是「上一個」。revision 2 是 §06 更新的 <code>nginx:1.16</code>；<b>你的編號可能不同，先用 <code>--revision=N</code> 看過再退</b>。<span class="see"><code>deployment.apps/nginx rolled back</code></span></span></div>
   <div class="row"><code>kubectl get deploy nginx -o jsonpath=…</code><span>看 image。<span class="see"><code>nginx:1.16</code>（revision 2 當時的 image）</span></span></div>
   <div class="row"><code>kubectl rollout history deploy nginx</code><span>再看。<span class="see">2 不見了，在最新編號出現一筆</span></span></div>
 </div>
-<p>我的實測：退回 2 之後，image 是 <code>nginx:1.16</code>；歷史變成 4、5、6，<b>舊的 2 被搬到 6</b>。<span class="src seen">已實測</span></p>
+<p>退回 2 之後 image 是 <code>nginx:1.16</code>，舊的 2 被搬到 6。</p>
 <h3>更新卡住時：rollout status 與 undo</h3>
-<p>原文有一個例子故意把版本寫成 <code>nginx:l.17</code>（那是英文字母 <code>l</code>，不是數字 <code>1</code>），我順便實測了「更新到一個不存在的 image」會怎樣，這種情況在考試排錯題很常見：</p>
+<p>更新到不存在的 image 會怎樣？（<code>l.17</code> 是字母 <code>l</code>，原文筆誤；排錯題常見）</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl set image deployment/nginx nginx=nginx:l.17
 sleep 12
 kubectl get pods
@@ -666,7 +661,7 @@ kubectl rollout status deploy/nginx --timeout=8s</pre></div>
   <div class="row"><code>kubectl get deploy nginx</code><span>看 Deployment。<span class="see"><code>READY 3/3</code>、<b><code>UP-TO-DATE 1</code></b>、<code>AVAILABLE 3</code></span></span></div>
   <div class="row"><code>kubectl rollout status deploy/nginx --timeout=8s</code><span>等更新完成，最多 8 秒。<span class="see"><b>等不到，最後印 <code>error: timed out waiting for the condition</code></b></span></span></div>
 </div>
-<p>重點：<b>舊版 Pod 沒有被關掉</b>，服務沒中斷。這是滾動更新的保護：新的起不來，就不繼續汰換舊的。要救回來就 <code>undo</code>：<span class="src seen">已實測</span></p>
+<p><b>舊版 Pod 沒有被關掉</b>，服務沒中斷。用 <code>undo</code> 救回：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl rollout undo deployment/nginx
 kubectl rollout status deploy/nginx --timeout=120s
 kubectl get pods
@@ -681,19 +676,18 @@ kubectl rollout history deploy nginx</pre></div>
 5         &lt;none&gt;
 7         &lt;none&gt;
 8         &lt;none&gt;</pre>
-<p>7 是剛才失敗的更新，8 是 <code>undo</code> 退回的 <code>nginx:1.16</code>。備註都是 <code>&lt;none&gt;</code>，因為這兩次我沒有 <code>annotate</code>。<b>每次更新後記得標記 CHANGE-CAUSE，日後才看得出每個編號是為了什麼。</b><span class="src seen">已實測</span></p>
+<p>7 是失敗的那次，8 是 <code>undo</code> 退回的版本。每次更新後記得標記 CHANGE-CAUSE。</p>
 <h3>重啟所有 Pod：rollout restart</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl rollout restart deployment/nginx
 kubectl rollout status deploy/nginx --timeout=120s
 kubectl get pods</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl rollout restart deployment/nginx</code><span>用滾動更新的方式<b>逐一重建所有 Pod</b>（image 不變）。常用在改了 ConfigMap 要讓 Pod 重讀設定時。<span class="see"><code>deployment.apps/nginx restarted</code></span></span></div>
-  <div class="row"><code>kubectl get pods</code><span>看 Pod。<span class="see">3 個新名字的 Pod（AGE 幾秒），舊的那個會顯示 <code>Terminating</code>；歷史多一筆 revision（我的是 9）</span></span></div>
+  <div class="row"><code>kubectl get pods</code><span>看 Pod。<span class="see">3 個新名字的 Pod（AGE 幾秒），舊的那個會顯示 <code>Terminating</code>；歷史多一筆 revision</span></span></div>
 </div>
-<p><span class="src seen">已實測</span></p>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
-  <p><code>rollout undo</code>、<code>undo --to-revision=N</code>、<code>rollout status</code>、<code>rollout restart</code>、<code>rollout history</code> 是 <b>Workloads 章節最基本的一組指令</b>，要熟到不用想。排錯題先 <code>kubectl rollout status</code> 判斷更新是否卡住，再 <code>describe</code> Pod 看 Events 找原因（<code>ErrImagePull</code>、<code>ImagePullBackOff</code> 等）。</p>
+  <p><code>rollout undo / status / restart / history</code> 要熟到不用想。排錯先 <code>rollout status</code>，再 <code>describe</code> Pod 看 Events。</p>
 </div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete deploy nginx</pre></div>
 <div class="explain">
@@ -720,10 +714,10 @@ cat pull-demo-snippet.yaml</pre></div>
   <div class="row"><code>imagePullPolicy: Never</code><span>這是<b>片段</b>，示範欄位寫在哪（<code>spec.containers[]</code> 底下，與 <code>image</code> 同層）。不是完整的 Pod，不要 apply。</span></div>
   <div class="row"><code>cat pull-demo-snippet.yaml</code><span>印出來看。</span></div>
 </div>
-<p>原文說預設值是 <code>IfNotPresent</code>。<b>這只對了一半：tag 是 <code>:latest</code>（或沒寫 tag）時預設是 <code>Always</code>，其他 tag 才是 <code>IfNotPresent</code>。</b> 我另外用 <code>kubectl run … --dry-run=server -o jsonpath='{.spec.containers[0].imagePullPolicy}'</code> 讓 API Server 自己填預設值，四種寫法的結果：<code>nginx</code> → <b><code>Always</code></b>、<code>nginx:latest</code> → <b><code>Always</code></b>、<code>nginx:1.25</code> → <b><code>IfNotPresent</code></b>、用 digest（<code>nginx@sha256:…</code>）→ <b><code>IfNotPresent</code></b>。三種明確指定 policy 的行為，我在自己 build 的 image 上也驗過（<code>Never</code>、<code>IfNotPresent</code> 成功，<code>Always</code> 因為遠端沒有而 <code>ErrImagePull</code>）。<span class="src seen">已實測</span></p>
+<p>預設值：<code>:latest</code>（或沒寫 tag）是 <code>Always</code>，其他 tag 是 <code>IfNotPresent</code>。</p>
 <div class="box ok">
   <span class="t">CKA 會用到這個</span>
-  <p><code>imagePullPolicy</code> 常出現在考題的 Pod 規格裡；<code>ErrImagePull</code> / <code>ImagePullBackOff</code> 是排錯題的常客。</p>
+  <p><code>imagePullPolicy</code> 常出現在考題 Pod 規格；<code>ErrImagePull</code> / <code>ImagePullBackOff</code> 是排錯常客。</p>
 </div>
 
 <h2 id="pit"><span class="n">11</span>原文的錯誤與版本差異</h2>
@@ -733,7 +727,7 @@ cat pull-demo-snippet.yaml</pre></div>
 <tr><td><code>--show-labels</code> 輸出只顯示 <code>app=nginx</code></td><td>YAML 設了兩個標籤，實際會兩個都列出</td><td>以你螢幕上的為準</td></tr>
 <tr><td>先建 Pod 再建 selector 相同的 ReplicaSet</td><td>場上殘留的 Pod 會被認領，只多建 1 個，且 owner 變成 ReplicaSet</td><td>練習前先清乾淨；實務上要避免 label 重複</td></tr>
 <tr><td><code>--dry-run</code></td><td>新版會印警告 deprecated</td><td>寫成 <code>--dry-run=client</code></td></tr>
-<tr><td>官方 StatefulSet 範例 image <code>registry.k8s.io/nginx-slim:0.21</code></td><td>在 Apple Silicon 的 kind 上 Pod 變 <code>Error</code>（<code>failed to initialize Lua VM</code>）；Image 是 x86 版本，原因我沒進一步驗證</td><td>本頁改用 <code>nginx</code></td></tr>
+<tr><td>官方 StatefulSet 範例 image <code>registry.k8s.io/nginx-slim:0.21</code></td><td>在 Apple Silicon 的 kind 上 Pod 變 <code>Error</code></td><td>本頁改用 <code>nginx</code></td></tr>
 <tr><td><code>kubectl set image deployment nginx-deploy nginx=nginx:1.14.2</code> 的 selector 是 <code>app: nginx</code>，之後 describe 卻是 <code>app=nginx-deploy</code></td><td>原文前後的 label 不一致（原文自己的筆誤）</td><td>以你自己建的 Deployment 實際輸出為準</td></tr>
 <tr><td>Rollout history 的 <code>nginx:l.17</code></td><td>字母 <code>l</code> 而不是數字 <code>1</code>，是原文的筆誤，但剛好示範了卡住的 rollout</td><td>實測結果見 §09</td></tr>
 <tr><td><code>kubectl rollout undo</code> 後沒有警告</td><td>用 <code>apply</code> 建的 Deployment，新版 <code>undo</code> 會印 <code>last-applied-configuration</code> 警告</td><td>知道意思即可，不影響結果</td></tr>

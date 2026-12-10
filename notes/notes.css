@@ -108,3 +108,9 @@ td code { white-space: nowrap; }
 .review tr:has(th[colspan]) th { background: var(--accent); color: var(--surface); font-size: 13px; letter-spacing: .02em; padding: 7px 12px; }
 .review tr:not(:first-child):has(th[colspan]) th { border-top: 10px solid var(--bg); }
 .review td:last-child { white-space: nowrap; }
+
+/* 延伸：不影響往下做的補充，預設收合 */
+details.more { margin: 14px 0; border: 1px solid var(--border, #e3e3e3); border-radius: 10px; padding: 0 14px; font-size: 14.5px; }
+details.more > summary { cursor: pointer; padding: 10px 0; color: var(--muted, #666); font-weight: 600; }
+details.more[open] > summary { border-bottom: 1px solid var(--border, #e3e3e3); margin-bottom: 10px; }
+details.more p:last-child { margin-bottom: 12px; }

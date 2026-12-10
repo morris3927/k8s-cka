@@ -52,7 +52,7 @@
 
 <div class="box">
   <span class="t">這篇怎麼讀</span>
-  <p>標示 <span class="src doc">官方文件</span> 的內容來自 kind 官方文件；<span class="src">我的補充</span> 是依 Kubernetes 一般行為整理，還沒在你的機器上驗證。最後一節「實測紀錄」留給你實際做完後填，裡面只放真的發生過的事。</p>
+  <p>標示 <span class="src doc">官方文件</span> 的內容來自 kind 官方文件。最後一節「實測紀錄」留給你做完後填。</p>
 </div>
 
 <!-- 1 -->
@@ -75,16 +75,14 @@
 <tr><td><code>kind</code></td><td>叢集本身：建立、刪除、列出</td><td><code>kind create / delete / get cluster</code></td></tr>
 <tr><td><code>kubectl</code></td><td>叢集裡的東西：Pod、Deployment、Service…</td><td><code>kubectl get / describe / apply / logs</code></td></tr>
 </table></div>
-<p>kind 不需要 kubectl 也能建叢集，但建好之後要操作它就得靠 kubectl。你的 Mac 已經有 kubectl。 <span class="src doc">官方文件</span></p>
+<p>kind 只管建叢集；操作叢集裡的東西靠 kubectl。</p>
 
-<h3>在 kind 學到的東西，能直接用在真實叢集嗎？</h3>
-<p>既然 Node 是用 container 假裝的，一個自然的疑問是：在這裡練的東西，換到公司或雲端的真實叢集還適用嗎？簡單說，<b>Kubernetes 本身跟真實叢集一樣，但「機器」是模擬的</b>。逐項比較如下：</p>
+<h3>kind 跟真實叢集的差別</h3>
 <div class="tbl"><table>
 <tr><th>項目</th><th>跟真實叢集比</th></tr>
-<tr><td>Kubernetes 本身</td><td><b>一樣</b>。同樣的元件、同樣的 <code>kubectl</code> 指令，學到的操作可以直接帶走</td></tr>
-<tr><td>「多台機器」</td><td><b>不一樣</b>。其實全部共用你這台 Mac 的 CPU 與記憶體，不是真的多台</td></tr>
-<tr><td>Node 之間的網路</td><td><b>不一樣</b>。走的是 Docker 的虛擬網路，不是真的網路線</td></tr>
-<tr><td>機器壞掉的情境</td><td><b>只能近似</b>。沒辦法真的斷電、斷網，頂多手動 <code>docker stop</code> 某個 Node container 來模擬（我實測：約 53 秒後 Node 變 <code>NotReady</code>，約 5 分鐘後 Pod 才在別台重建，詳見第 8 節） <span class="src seen">已實測</span></td></tr>
+<tr><td>Kubernetes 本身</td><td><b>一樣</b>，同樣的元件與 <code>kubectl</code> 指令，學到的可直接帶走</td></tr>
+<tr><td>多台機器、Node 間網路</td><td><b>不一樣</b>，全部共用這台 Mac 的資源，走 Docker 虛擬網路</td></tr>
+<tr><td>機器壞掉</td><td>只能用 <code>docker stop</code> 近似（見第 8 節）</td></tr>
 </table></div>
 
 <div class="box warn">
@@ -101,10 +99,6 @@
 <div class="explain">
   <div class="row"><code>docker ps</code><span>列出<b>正在跑的 Docker container</b>。這裡拿來確認 Docker Desktop 真的有在運作。<span class="see">一張表（沒有 container 時只有表頭）；若報 Cannot connect to the Docker daemon，代表 Docker 沒開</span></span></div>
 </div>
-<div class="box bad">
-  <span class="t">Cannot connect to the Docker daemon</span>
-  <p>代表 Docker Desktop 沒開。這是我在你的 Mac 上檢查時看到的實際狀態：Docker 已安裝但當下沒在跑。</p>
-</div>
 
 <h3>步驟 2：用 Homebrew 裝 kind</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>brew install kind
@@ -113,7 +107,7 @@ kind version</pre></div>
   <div class="row"><code>brew install kind</code><span>用 Homebrew 把 <b>kind 這個命令列工具</b>裝到 Mac 上。注意這只是裝工具，還沒有任何叢集。</span></div>
   <div class="row"><code>kind version</code><span>印出 kind 的版本，確認裝好了。<span class="see">一行像 kind v0.33.0 go… darwin/arm64</span></span></div>
 </div>
-<p>Homebrew 提供的是 stable 0.33.0，跟官方 Quick Start 寫的最新穩定版一致。我的 Mac 上 <code>kind version</code> 顯示 <code>kind v0.33.0 go1.27.1 darwin/arm64</code>。 <span class="src doc">官方文件</span></p>
+<p>預期看到 <code>kind v0.33.0 …darwin/arm64</code>。</p>
 
 <h3>步驟 3：確認 kubectl 版本夠新</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>which kubectl
@@ -122,15 +116,14 @@ kubectl version --client</pre></div>
   <div class="row"><code>which kubectl</code><span>顯示「你打 <code>kubectl</code> 時，shell 實際執行的是<b>哪個檔案</b>」。同名的程式可能裝在好幾個地方，要靠它確認用的是哪一份。<span class="see">一個路徑，例如 /opt/homebrew/bin/kubectl 或 /usr/local/bin/kubectl</span></span></div>
   <div class="row"><code>kubectl version --client</code><span>只印 <b>kubectl 自己</b>的版本（<code>--client</code> 表示不去問叢集）。<span class="see">Client Version: v1.37.x</span></span></div>
 </div>
-<p>kubectl 與 API Server 的版本差距，官方只保證在<b>前後一個小版本</b>內可用。kind v0.33.0 預設建的叢集是 <b>v1.37.0</b>（kind 的 release 說明寫的），所以你的 kubectl 也要是 1.36～1.38 之間。 <span class="src doc">官方文件</span></p>
+<p>kubectl 與 API Server 版本只保證相差一個小版本內。kind v0.33.0 預設建 <b>v1.37.0</b> 的叢集，所以 kubectl 要在 1.36～1.38。</p>
 
 <div class="box bad">
-  <span class="t">我的 Mac 實際遇到的情況</span>
-  <p>一開始 <code>kubectl version --client</code> 是 <b>v1.32.2</b>，差了 5 個小版本。原因是 <code>/usr/local/bin/kubectl</code> 其實是個連結，指向 Docker Desktop 內附的舊版（<code>/Applications/Docker.app/Contents/Resources/bin/kubectl</code>）。</p>
-  <p>我先用 <code>brew install kubernetes-cli</code> 裝了 v1.37.3，但 <code>which kubectl</code> 仍然指向舊的，因為 PATH 裡 <code>/usr/local/bin</code> 排在 Homebrew 的 <code>/opt/homebrew/bin</code> 前面。</p>
+<span class="t">kubectl 版本太舊？</span>
+  <p>Docker Desktop 會在 <code>/usr/local/bin/kubectl</code> 放一個舊版連結（例如 v1.32），且該目錄在 PATH 裡排在 Homebrew 的 <code>/opt/homebrew/bin</code> 前面。裝了新版仍會執行到舊的，照下面修。</p>
 </div>
 
-<h3>如果你也是舊版，這樣修</h3>
+<h3>舊版時這樣修</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>brew install kubernetes-cli
 echo 'export PATH="/opt/homebrew/bin:$PATH"' &gt;&gt; ~/.zshrc
 source ~/.zshrc
@@ -143,9 +136,7 @@ kubectl version --client</pre></div>
   <div class="row"><code>which kubectl</code><span>再確認一次用的是哪一份。<span class="see">/opt/homebrew/bin/kubectl</span></span></div>
   <div class="row"><code>kubectl version --client</code><span>再確認版本。<span class="see">v1.37.x</span></span></div>
 </div>
-<p>目的是把 Homebrew 的目錄放到 PATH 最前面，shell 找指令時就會先找到新版。修好後應該看到 <code>/opt/homebrew/bin/kubectl</code> 與 v1.37.x。</p>
-<p>kind 官方文件另外建議過 <code>brew link --overwrite kubernetes-cli</code>，但在我的機器上它沒有蓋掉 <code>/usr/local/bin/kubectl</code>（那個連結的擁有者是 root），所以改 PATH 才是有效的做法。 <span class="src doc">官方文件</span></p>
-<p>建好叢集之後，用 <code>kubectl version</code> 可以一次看到 Client 與 Server 的版本，確認差距在範圍內。</p>
+<p>修好後應該看到 <code>/opt/homebrew/bin/kubectl</code> 與 v1.37.x。</p>
 
 <!-- 3 -->
 <h2 id="create"><span class="n">03</span>建立第一個叢集</h2>
@@ -153,7 +144,7 @@ kubectl version --client</pre></div>
 <div class="explain">
   <div class="row"><code>kind create cluster --name practice</code><span><b>建立一個叢集</b>，取名 practice（<code>--name</code> 用來指定名字）。完成後 kind 會自動把連線資訊寫進 Mac 的 <code>~/.kube/config</code>。<span class="see">一連串進度訊息，最後有 Set kubectl context to "kind-practice"</span></span></div>
 </div>
-<p>第一次要下載 Node 用的 image，需要等一下。這條指令做了這些事：</p>
+<p>第一次要下載 Node image，需等一下。它做了這些事：</p>
 <ol class="steps">
   <li>下載 Node image（內含 kubelet、containerd 與 K8s 元件）。</li>
   <li>啟動一個 Docker container，名字是 <code>practice-control-plane</code>。</li>
@@ -161,7 +152,7 @@ kubectl version --client</pre></div>
   <li>安裝網路（CNI）與 kube-proxy，讓 Pod 之間、Service 到 Pod 都通。</li>
   <li><b>把連線資訊寫進 <code>~/.kube/config</code></b>，並把 context 切到 <code>kind-practice</code>。</li>
 </ol>
-<p>這就是你前面讀過的 <code>kubeadm init</code>，只是被 kind 包起來了。第 4 點的網路部分，我在叢集裡實際看到 <code>kube-system</code> 底下有 <code>kindnet</code>（kind 自帶的 CNI，管 Pod 對 Pod 的網路）與 <code>kube-proxy</code>（Service 到 Pod 的轉發）兩個 DaemonSet。 <span class="src seen">已實測</span></p>
+<p>這就是 <code>kubeadm init</code>，只是被 kind 包起來。網路部分可在 <code>kube-system</code> 看到 <code>kindnet</code>（kind 自帶的 CNI）與 <code>kube-proxy</code> 兩個 DaemonSet。</p>
 
 <div class="box">
   <span class="t">為什麼要加 <code>--name</code></span>
@@ -179,7 +170,7 @@ kubectl get pods -A</pre></div>
   <div class="row"><code>kubectl get pods -A</code><span>列出<b>所有 namespace</b> 的 Pod（<code>-A</code> 就是 all namespaces）。不加 <code>-A</code> 只會看 default，那裡現在是空的，系統元件都在 <code>kube-system</code>。<span class="see">9 個 Pod，全部 Running、RESTARTS 是 0</span></span></div>
 </div>
 
-<h3>我的 Mac 上的實際輸出（<code>get pods -A</code>）</h3>
+<h3>輸出範例（<code>get pods -A</code>）</h3>
 <pre class="diagram">NAMESPACE            NAME                                             READY   STATUS    RESTARTS
 kube-system          coredns-559f6c778d-hkqxb                         1/1     Running   0
 kube-system          coredns-559f6c778d-pfq6b                         1/1     Running   0
@@ -203,8 +194,7 @@ local-path-storage   local-path-provisioner-75f7fc7dc5-tkwfn          1/1     Ru
 <tr><td rowspan="2">附贈服務<br>（Deployment）</td><td><code>coredns-…</code> ×2</td><td>叢集內建 DNS，讓你用 Service 名字找到 Service</td></tr>
 <tr><td><code>local-path-provisioner-…</code></td><td>儲存外掛，之後建 PVC 時負責在 Node 上開資料夾。它提供叢集預設的 StorageClass <code>standard</code></td></tr>
 </table></div>
-<p>「DaemonSet / Deployment」這個分類是我用 <code>kubectl get deploy,ds -A</code> 在你的叢集上查到的。<b>名字尾巴也是線索</b>：以 Node 名 <code>-practice-control-plane</code> 結尾的是 Static Pod；只有一段雜湊（<code>drn64</code>）是 DaemonSet；兩段雜湊（<code>559f6c778d-hkqxb</code>）是 Deployment → ReplicaSet → Pod。</p>
-<p><b>第三個指令最值得停下來看。</b>你這幾天讀的架構元件，在這裡都變成真實存在的 Pod。<code>get pods -A -o wide</code> 還能看到每個 Pod 的 IP 與所在 Node。</p>
+<p>看名字尾巴就能分類：以 <code>-practice-control-plane</code> 結尾是 Static Pod；一段雜湊是 DaemonSet；兩段雜湊是 Deployment → ReplicaSet → Pod。</p>
 <div class="box ok">
   <span class="t">自我檢查</span>
   <p>能不能指著 <code>kube-system</code> 裡每個 Pod 的名字，說出它對應哪個元件、負責什麼？說不出來的，回去翻架構那篇。</p>
@@ -222,7 +212,7 @@ docker exec -it practice-control-plane ls /etc/kubernetes/manifests</pre></div>
 <ul>
   <li>那四個檔案應該是 <code>etcd.yaml</code>、<code>kube-apiserver.yaml</code>、<code>kube-scheduler.yaml</code>、<code>kube-controller-manager.yaml</code>。這就是 <b>Static Pod</b>：kubelet 監看這個資料夾，看到檔案就直接啟動，不需要 API Server，所以才能解決「API Server 本身由誰啟動」的雞生蛋問題。</li>
 </ul>
-<p>想看 Node 內部真正在跑的 container，可以試 <code>docker exec -it practice-control-plane crictl ps</code>。我實測 kind 的 Node 裡有 <code>crictl</code>（在 <code>/usr/local/bin/crictl</code>），列出 <code>coredns</code>、<code>local-path-provisioner</code> 等 container；<code>docker exec</code> 後面加 <code>-it</code> 是為了互動，單純看清單不加也行。 <span class="src seen">已實測</span></p>
+<p>想看 Node 內部的 container：<code>docker exec -it practice-control-plane crictl ps</code>。</p>
 
 <!-- 6 -->
 <h2 id="context"><span class="n">06</span>kubeconfig 與 context</h2>
@@ -243,24 +233,24 @@ kubectl config use-context kind-practice</pre></div>
 <tr><td><code>users</code></td><td>你用什麼身分連（憑證或 token）</td></tr>
 <tr><td><code>contexts</code></td><td>把「哪個叢集 + 哪個使用者」配成一組，並給它一個名字</td></tr>
 </table></div>
-<p>kind 建叢集時會自動新增一組名為 <code>kind-&lt;叢集名&gt;</code> 的 context。我實測叢集名 <code>multi</code> 的 context、cluster、user 三個欄位都是 <code>kind-multi</code>。 <span class="src seen">已實測</span></p>
+<p>kind 會自動新增名為 <code>kind-&lt;叢集名&gt;</code> 的 context。</p>
 
-<h3>我實際踩到的：進了 Node 之後 context 名字不一樣</h3>
-<p>我在 Node container 裡面（提示列是 <code>root@practice-control-plane:/#</code>）執行同樣的指令，結果是：</p>
+<details class="more"><summary>延伸：進了 Node 之後 context 名字不一樣</summary>
+<p>在 Node 裡面（提示列 <code>root@practice-control-plane:/#</code>）執行同樣的指令：</p>
 <pre class="diagram">root@practice-control-plane:/# kubectl config get-contexts
 CURRENT   NAME                        CLUSTER    AUTHINFO           NAMESPACE
 *         kubernetes-admin@practice   practice   kubernetes-admin
 root@practice-control-plane:/# kubectl config use-context kind-practice
 error: no context exists with the name: "kind-practice"</pre>
-<p>原因是<b>Node 裡面有自己的一份 kubeconfig</b>，跟 Mac 上那份是兩個不同的檔案：</p>
+<p>因為 <b>Node 裡有自己的一份 kubeconfig</b>，跟 Mac 上那份是兩個檔案：</p>
 <div class="tbl"><table>
 <tr><th></th><th>Mac 上</th><th>Node 裡面</th></tr>
 <tr><td>檔案</td><td><code>~/.kube/config</code></td><td><code>/etc/kubernetes/admin.conf</code>（環境變數 <code>KUBECONFIG</code> 指向它）</td></tr>
 <tr><td>context 名稱</td><td><code>kind-practice</code>（kind 取的）</td><td><code>kubernetes-admin@practice</code>（kubeadm 取的）</td></tr>
 <tr><td>連線位址</td><td><code>https://127.0.0.1:63770</code></td><td><code>https://practice-control-plane:6443</code></td></tr>
 </table></div>
-<p>兩份連的是<b>同一個叢集</b>，差別只在從哪裡連：從 Mac 要經過 Docker 轉發的 port（63770），從 Node 裡面自己就在機器上，直接連 API Server 真正的 port <b>6443</b>。這也就是 <code>kubeadm init</code> 產生 <code>admin.conf</code> 的實際樣子。要回到 Mac 的終端機，輸入 <code>exit</code>。</p>
-<p>這些內容來自我在你的 Mac 與 Node 裡實際查到的檔案與輸出。</p>
+<p>兩份連的是<b>同一個叢集</b>：從 Mac 要經過 Docker 轉發的 port，從 Node 裡面直接連 API Server 的 <b>6443</b>。輸入 <code>exit</code> 回到 Mac。</p>
+</details>
 
 <!-- 7 -->
 <h2 id="lab"><span class="n">07</span>第一個實驗：親眼看 Controller 在做事</h2>
@@ -273,7 +263,6 @@ kubectl get deployment,replicaset,pod</pre></div>
   <div class="row"><code>kubectl create deployment web --image=nginx --replicas=3</code><span>建立一個名叫 <b>web</b> 的 Deployment：用 nginx 這個 image，要 <b>3 個副本</b>。這是「宣告想要的狀態」，之後由 Controller 去達成。<span class="see">deployment.apps/web created</span></span></div>
   <div class="row"><code>kubectl get deployment,replicaset,pod</code><span>一次列出三種資源（用逗號串起來）。<span class="see">1 個 Deployment、1 個 ReplicaSet、3 個 Pod，名字一層比一層長</span></span></div>
 </div>
-<p>你會同時看到三層：1 個 Deployment、1 個 ReplicaSet（名字是 <code>web-</code> 加一串雜湊）、3 個 Pod（名字再多一段雜湊）。這個命名規則直接顯示了「誰建立了誰」。</p>
 
 <h3>7-2 刪掉一個 Pod，看它被補回來</h3>
 <p>開兩個 terminal 視窗。視窗 A：</p>
@@ -288,7 +277,7 @@ kubectl get events --sort-by=.lastTimestamp</pre></div>
   <div class="row"><code>kubectl delete pod &lt;pod名&gt;</code><span>刪掉一個指定的 Pod（名字從上一步 <code>get pods</code> 複製）。<span class="see">視窗 A 出現該 Pod 變 Terminating，同時有一個新的 Pod 出現</span></span></div>
   <div class="row"><code>kubectl get events --sort-by=.lastTimestamp</code><span>列出叢集的<b>事件紀錄</b>，依時間排序（最新在最下面）。這裡能看到是誰補了新的 Pod。<span class="see">SuccessfulCreate，來源是 replicaset-controller</span></span></div>
 </div>
-<p>視窗 A 會看到舊 Pod 變 <code>Terminating</code>，同時新的 Pod 出現。events 裡能找到 <code>SuccessfulCreate</code>，來源是 ReplicaSet controller。這就是控制迴圈：想要 3 個、現在只有 2 個，所以補 1 個。</p>
+<p>視窗 A 舊 Pod 變 <code>Terminating</code>、新 Pod 出現；events 有 <code>SuccessfulCreate</code>。這就是控制迴圈：想要 3 個、只有 2 個，補 1 個。</p>
 
 <h3>7-3 改副本數與 image</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl scale deployment web --replicas=5
@@ -305,7 +294,7 @@ kubectl get rs</pre></div>
   <div class="row"><code>kubectl rollout undo deployment/web</code><span><b>回到上一個版本</b>。Deployment 把舊的 ReplicaSet 重新調高。</span></div>
   <div class="row"><code>kubectl get rs</code><span>再看一次。<span class="see">這次舊的 ReplicaSet 有副本、新的變 0</span></span></div>
 </div>
-<p>改 image 之後 <code>get rs</code> 會出現<b>兩個 ReplicaSet</b>：新的在增加、舊的縮到 0。<code>rollout undo</code> 後舊的被重新調高，這就是 rollback 能成立的原因。</p>
+<p>改 image 後會有<b>兩個 ReplicaSet</b>（新的增加、舊的縮到 0）；<code>undo</code> 後舊的被調高，rollback 靠的就是這個。</p>
 
 <h3>7-4 建 Service，看 Endpoints</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl expose deployment web --port=80
@@ -318,7 +307,6 @@ kubectl get pods -o wide</pre></div>
   <div class="row"><code>kubectl get endpoints web</code><span>看 Service 目前<b>轉給哪些 Pod IP</b>。<span class="see">5 個（或你當時的副本數）IP:80</span></span></div>
   <div class="row"><code>kubectl get pods -o wide</code><span>列出 Pod 並多顯示 IP 與所在 Node（<code>-o wide</code>）。拿來跟上一行的 IP 對照，應該是同一批。</span></div>
 </div>
-<p>把 <code>get endpoints</code> 列出的 IP 和 <code>get pods -o wide</code> 的 IP 對照，會是同一批。刪掉一個 Pod 再看一次，Endpoints 自動更新，但 Service 的 IP 不變。</p>
 
 <h3>7-5 從你的 Mac 連進去</h3>
 <p>Pod IP 與 Service 的 ClusterIP 都是叢集內部的，Mac 直接連不到。用 port-forward 開一條臨時通道：</p>
@@ -330,10 +318,10 @@ kubectl get pods -o wide</pre></div>
 <div class="explain">
   <div class="row"><code>curl -I http://localhost:8080</code><span>用 curl 對 Mac 的 8080 發請求，<code>-I</code> 表示只看<b>回應標頭</b>。因為通道通到 nginx，所以會得到 nginx 的回應。<span class="see">HTTP/1.1 200 OK，Server: nginx</span></span></div>
 </div>
-<p>看到 <code>HTTP/1.1 200 OK</code> 就代表從 Mac → API Server → Service → Pod 整條通了。關掉 terminal A 的指令（Ctrl+C）通道就消失。</p>
+<p>看到 <code>200 OK</code> 代表整條通了。Ctrl+C 結束 terminal A 的指令，通道就消失。</p>
 <div class="box warn">
   <span class="t">為什麼不能直接連 Node 的 IP</span>
-  <p>kind 官方文件說明：Docker Desktop 把容器放在 Linux VM 裡，容器網路不會暴露到 Mac，所以你連不到 kind Node 的 IP。要從外面連，可以用 port-forward、<code>extraPortMappings</code>，或 cloud-provider-kind。 <span class="src doc">官方文件</span></p>
+<p>Docker Desktop 把容器放在 Linux VM 裡，容器網路不會暴露到 Mac，所以連不到 Node IP。要從外面連，用 port-forward、<code>extraPortMappings</code> 或 cloud-provider-kind。</p>
 </div>
 
 <h3>7-6 清掉實驗物件</h3>
@@ -346,17 +334,17 @@ kubectl delete deployment web</pre></div>
 
 <!-- 8 -->
 <h2 id="multi"><span class="n">08</span>三個 Node 的叢集</h2>
-<p>單 Node 看不出 Scheduler 的分配效果：只有一台機器，Pod 只能放那一台。想看到「Pod 被分散到不同機器」，就要多幾個 Node。</p>
+<p>單 Node 看不出 Scheduler 的分配效果，要多幾個 Node。</p>
 
 <h3>為什麼需要一份設定檔</h3>
-<p><code>kind create cluster</code> 不加任何選項時，只會建<b>一個 Node</b>。要建多個 Node，得告訴 kind「我要幾個、各是什麼角色」，這件事寫在一個<b>設定檔</b>裡，建叢集時用 <code>--config</code> 指給它。</p>
+<p><code>kind create cluster</code> 預設只建一個 Node；要多個 Node，得用 <code>--config</code> 給 kind 一份設定檔。</p>
 <div class="box">
   <span class="t">這份檔案是給 kind 讀的，不是給 kubectl 的</span>
-  <p>它是 <b>kind 自己的設定檔</b>，用途只有一個：決定要建幾個 Node。你之後寫的 Deployment、Service 那種 YAML 才是給 <code>kubectl</code> 的（用 <code>kubectl apply -f</code> 套用）。<b>不要對這份檔案跑 <code>kubectl apply</code></b>，會報錯。</p>
+<p>這份是 <b>kind 自己的設定檔</b>，不是給 kubectl 的，<b>不要對它跑 <code>kubectl apply</code></b>。</p>
 </div>
 
 <h3>步驟 1：建一個放練習檔的資料夾</h3>
-<p>檔案放哪裡都可以，檔名也隨意，只要之後 <code>--config</code> 指得到。建議開一個專門的資料夾，之後練習用的 YAML 都放這裡，不會散落在各處：</p>
+<p>建一個專門的資料夾，之後的 YAML 都放這裡：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>mkdir -p ~/k8s-practice
 cd ~/k8s-practice
 pwd</pre></div>
@@ -418,7 +406,7 @@ cat kind-config.yaml</pre></div>
 </div>
 
 <h3>步驟 4：刪掉舊叢集，用設定檔建新的</h3>
-<p>為什麼要先刪：不刪也行（<code>practice</code> 和 <code>multi</code> 可以並存），但兩個叢集都在吃你 Mac 的資源，這裡先刪掉比較省。要保留也可以跳過第一行。</p>
+<p>先刪舊叢集省資源（不想刪可跳過第一行，兩個叢集可並存）。</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal（要在 ~/k8s-practice 裡執行）</span>kind delete cluster --name practice
 kind create cluster --name multi --config kind-config.yaml
 kubectl get nodes
@@ -442,7 +430,7 @@ kubectl get pods -o wide</pre></div>
   <div class="row"><code>kubectl create deployment web --image=nginx --replicas=3</code><span>建立名叫 <b>web</b> 的 Deployment：用 nginx image、3 個副本。<span class="see">deployment.apps/web created</span></span></div>
   <div class="row"><code>kubectl get pods -o wide</code><span>再列一次 Pod。<b>NODE 欄就是 Scheduler 的決定結果</b>：這個 Pod 被放到哪一台。新叢集的每個 Node 都要自己下載 nginx image，所以剛建完可能先看到 <code>ContainerCreating</code>，多等幾十秒再跑一次。<span class="see">3 個 Pod 的 NODE 欄是 multi-worker 或 multi-worker2；STATUS 最後都是 Running</span></span></div>
 </div>
-<p>你應該不會在 NODE 欄看到 <code>multi-control-plane</code>。control-plane Node 預設帶有 <b>taint</b>（排斥標記），一般 Pod 不會被排上去，所以 3 個副本會分在兩個 worker 上。我實測 <code>kubectl describe node multi-control-plane</code> 確實有 <code>Taints: node-role.kubernetes.io/control-plane:NoSchedule</code>，3 個副本分佈是 1 個在 <code>multi-worker</code>、2 個在 <code>multi-worker2</code>。 <span class="src seen">已實測</span></p>
+<p>NODE 欄不會出現 <code>multi-control-plane</code>：它帶有 <b>taint</b> <code>node-role.kubernetes.io/control-plane:NoSchedule</code>，一般 Pod 不會排上去，3 個副本會分在兩個 worker。</p>
 
 <div class="box bad">
   <span class="t">如果 get pods 是空的或對不上</span>
@@ -462,7 +450,7 @@ kubectl get nodes -w</pre></div>
   <div class="row"><code>docker stop multi-worker2</code><span>把 multi-worker2 這個 Docker container 停掉，等於讓一台 Node「斷電」。</span></div>
   <div class="row"><code>kubectl get nodes -w</code><span>持續觀察 Node 狀態。<span class="see">過一陣子該 Node 從 Ready 變成 NotReady（kubelet 不再回報心跳）</span></span></div>
 </div>
-<p>過一小段時間，該 Node 會變 <code>NotReady</code>（kubelet 沒再回報心跳）。<b>我實際計時了</b>：從 <code>docker stop multi-worker2</code> 起算，<b>約 53 秒</b>後該 Node 變 <code>NotReady</code>；但那台上面的 Pod 在這時<b>仍顯示 <code>Running</code></b>，要等到<b>約 5 分鐘</b>以後，K8s 才把它們標為 <code>Terminating</code>，並在另一台 worker 上建出新的 Pod（我在第 356 秒取樣時看到這個結果，但沒有更細的取樣，所以只能說「大於 300 秒、小於 356 秒」）。這個 5 分鐘來自 Pod 預設帶的 <code>tolerationSeconds: 300</code>（我查了 Pod 的 <code>tolerations</code>，<code>not-ready</code> 與 <code>unreachable</code> 兩條都是 300）。做完用 <code>docker start multi-worker2</code> 救回來（我實測 20 秒後三個 Node 都是 <code>Ready</code>）。 <span class="src seen">已實測</span></p>
+<p>約 1 分鐘內該 Node 變 <code>NotReady</code>，但上面的 Pod 仍顯示 <code>Running</code>；約 5 分鐘後（Pod 預設 <code>tolerationSeconds: 300</code>）才會在另一台 worker 重建。做完用 <code>docker start multi-worker2</code> 救回來，約 20 秒後三個 Node 都 <code>Ready</code>。</p>
 
 <!-- 9 -->
 <h2 id="clean"><span class="n">09</span>清理</h2>
@@ -474,11 +462,11 @@ kind delete cluster --name practice</pre></div>
   <div class="row"><code>kind delete cluster --name multi</code><span>刪掉 multi。</span></div>
   <div class="row"><code>kind delete cluster --name practice</code><span>刪掉 practice。</span></div>
 </div>
-<p>叢集連同 Node container 一起消失，重建只要幾十秒，所以放心亂玩。叢集裡的資料也會跟著消失，kind 不是拿來放要保留的東西的。</p>
+<p>叢集連同 Node container 一起消失，重建只要幾十秒，放心亂玩。</p>
 
 <!-- 10 -->
 <h2 id="issues"><span class="n">10</span>已知問題</h2>
-<p>以下來自 kind 官方 Known Issues，不是我遇到的。你實際遇到的另外記在下一節。 <span class="src doc">官方文件</span></p>
+<p>以下來自 kind 官方 Known Issues。</p>
 <div class="tbl"><table>
 <tr><th>現象</th><th>原因與做法</th></tr>
 <tr><td><code>Cannot connect to the Docker daemon</code></td><td>Docker Desktop 沒開，先啟動它</td></tr>
@@ -488,7 +476,6 @@ kind delete cluster --name practice</pre></div>
 <tr><td>網段與 VPN 或公司網路衝突</td><td>kind 會建一個叫 <code>kind</code> 的 Docker network，可能和 172.17.x.x 之類的網段衝突，需要改 Docker 的 <code>default-address-pools</code></td></tr>
 <tr><td>Pod 出現 “too many open files”</td><td>多半是 inotify 上限，官方有專節說明</td></tr>
 </table></div>
-<p>Docker Desktop 該配多少記憶體，我沒查到官方的建議數字。三個 Node 加上幾個 Pod 時，先看 Docker Desktop 的 Resources 設定與 Activity Monitor 的實際用量，再自己調整。</p>
 
 <!-- 11 -->
 <h2 id="log"><span class="n">11</span>我的實測紀錄</h2>
