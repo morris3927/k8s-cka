@@ -110,6 +110,7 @@ kubectl exec env-demo -- sh -c 'echo $USER'</pre></div>
 <p>互動方式：<code>kubectl exec -it env-demo -- /bin/sh</code>，<code>exit</code> 離開。</p>
 <h3>不寫 YAML，用 kubectl run --env</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run env-demo-2 --image busybox --env="USER=Mike" --command -- sleep 300
+<span class="c"># 建 Pod 並設兩個環境變數，用 sleep 300 讓它活著</span>
 kubectl run env-demo-3 --image busybox --env="USER=Mike" --env="PASSWORD=abc123" --command -- sleep 300</pre></div>
 <div class="explain">
   <div class="row"><code>--env="USER=Mike"</code><span>設一個環境變數。<b>要設多個就重複寫多個 <code>--env</code></b>。</span></div>
@@ -117,6 +118,7 @@ kubectl run env-demo-3 --image busybox --env="USER=Mike" --env="PASSWORD=abc123"
 </div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl wait --for=condition=Ready pod/env-demo-2 pod/env-demo-3 --timeout=90s
 kubectl exec env-demo-2 -- sh -c 'echo $USER'
+<span class="c"># 在容器裡用 sh -c 印出兩個環境變數</span>
 kubectl exec env-demo-3 -- sh -c 'echo $USER $PASSWORD'</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl wait … pod/env-demo-2 pod/env-demo-3</code><span>一次等兩個 Pod 都 Ready。</span></div>
@@ -269,7 +271,9 @@ kubectl exec bb-sleep -c nosuch -- echo x</pre></div>
 </div>
 <p>建兩份 Dockerfile：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>mkdir -p img1 img2
+<span class="c"># 寫出 v1 的 Dockerfile（只有 CMD）</span>
 printf 'FROM alpine\nCMD ["echo", "1"]\n' &gt; img1/Dockerfile
+<span class="c"># 寫出 v2 的 Dockerfile（ENTRYPOINT 加 CMD）</span>
 printf 'FROM alpine\nENTRYPOINT ["echo"]\nCMD ["2"]\n' &gt; img2/Dockerfile
 cat img1/Dockerfile img2/Dockerfile</pre></div>
 <div class="explain">
@@ -329,7 +333,8 @@ kubectl get pod echo-2</pre></div>
   <div class="row"><code>kubectl get pod echo-2</code><span>等十幾秒看狀態。<span class="see"><b><code>ImagePullBackOff</code></b></span></span></div>
 </div>
 <p><b>失敗了。</b> <code>describe</code> 看原因：</p>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl describe pod echo-2 | grep -E 'Failed|Pulling'</pre></div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 只看含 Failed 或 Pulling 的行（-E 用正規式，| 表示「或」）</span>
+kubectl describe pod echo-2 | grep -E 'Failed|Pulling'</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl describe pod echo-2</code><span>印出 Pod 的詳細資訊（含 Events）。</span></div>
   <div class="row"><code>| grep -E 'Failed|Pulling'</code><span>只留含 <code>Failed</code> 或 <code>Pulling</code> 的行。<code>-E</code> 是用擴充的正規表示式，<code>|</code> 在裡面是「或」。<span class="see"><code>Failed to pull image "my-echo:v2": … docker.io/library/my-echo:v2 … failed to resolve</code></span></span></div>
@@ -338,6 +343,7 @@ kubectl get pod echo-2</pre></div>
 <p>解法：用 <code>kind load docker-image</code> 把 Mac 上的 image <b>複製進 Node</b>。</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl delete pod echo-2
 kind load docker-image my-echo:v1 my-echo:v2 --name practice
+<span class="c"># 列出 Node 裡的 image，只留 my-echo</span>
 docker exec practice-control-plane crictl images | grep my-echo</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl delete pod echo-2</code><span>先刪掉失敗的 Pod。</span></div>
@@ -523,7 +529,8 @@ kubectl logs multi-command</pre></div>
 
 <h2 id="practice"><span class="n">09</span>綜合練習：一個 Pod、兩個 container、各自的環境變數</h2>
 <p>題目（原文）：一個 Pod 兩個 container。<code>echo-user</code>：<code>myUser=u1</code>，等 10 秒再印出。<code>echo-user-2</code>：<code>myUser=u2</code>，每秒印一次。<b>考試流程：先用指令產生 YAML 樣本，再編輯。</b></p>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run echo-user --image busybox --env="myUser=u1" --dry-run=client -o yaml --command -- sleep 10 &gt; env-demo.yaml
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 產生一份帶環境變數的 Pod YAML 存成檔案（--dry-run 不會真的建立）</span>
+kubectl run echo-user --image busybox --env="myUser=u1" --dry-run=client -o yaml --command -- sleep 10 &gt; env-demo.yaml
 cat env-demo.yaml</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl run echo-user --image busybox --env="myUser=u1"</code><span>定義第一個 container 的名字、image、環境變數。</span></div>
@@ -573,6 +580,7 @@ kubectl logs echo-user</pre></div>
 </div>
 <p><b>第一個 container 的 logs 常是空的、RESTARTS 會增加，這是正常的</b>：它睡 10 秒印完 <code>u1</code> 就結束，<code>restartPolicy</code> 預設 <code>Always</code> 把它重啟，新一輪還沒印東西。看上一輪：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl logs echo-user -c echo-user --previous
+<span class="c"># 逐一印出每個 container 的名字與重啟次數</span>
 kubectl get pod echo-user -o jsonpath='{range .status.containerStatuses[*]}{.name}{" restarts="}{.restartCount}{"\n"}{end}'</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl logs echo-user -c echo-user --previous</code><span><code>--previous</code> 看這個 container <b>上一輪</b>的 log（它被重啟過，才有上一輪）。<span class="see"><code>u1</code></span></span></div>

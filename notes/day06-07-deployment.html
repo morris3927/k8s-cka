@@ -254,7 +254,8 @@ kubectl get pod -l app=nginx</pre></div>
   <div class="row"><code>kubectl get pod -l app=nginx</code><span>看 Pod。<span class="see">名字像 <code>nginx-deploy-69b9cdbbdd-8lpp5</code>：<b>Deployment 名字 + ReplicaSet 的雜湊 + Pod 的隨機字</b></span></span></div>
 </div>
 <p>也可以不寫 YAML，用指令建，並用 <code>--dry-run=client -o yaml</code> 產生 YAML 樣本（考試主力）：</p>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl create deployment d1 --image nginx --replicas 3 --dry-run=client -o yaml</pre></div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 預覽會產生的 Deployment YAML（不會真的建立）</span>
+kubectl create deployment d1 --image nginx --replicas 3 --dry-run=client -o yaml</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl create deployment d1 --image nginx --replicas 3</code><span>建一個叫 <code>d1</code> 的 Deployment。</span></div>
   <div class="row"><code>--dry-run=client -o yaml</code><span><b>不真的建立</b>，只印出「如果建立，YAML 會長怎樣」。可以導向檔案（<code>&gt; d1.yaml</code>）再編輯。<span class="see">一份完整的 Deployment YAML</span></span></div>
@@ -383,10 +384,13 @@ kubectl get pvc</pre></div>
 </div>
 <p>PVC 名字是「<code>www</code> + Pod 名」，每個 Pod 各一個。</p>
 <h3>驗證：Pod 重建，名字與資料都還在</h3>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl exec web-0 -- sh -c 'echo hello-from-web-0 &gt; /usr/share/nginx/html/data.txt'
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 在容器裡把一行字寫進 nginx 的網頁資料夾（&gt; 要交給 sh 解釋，所以用 sh -c）</span>
+kubectl exec web-0 -- sh -c 'echo hello-from-web-0 &gt; /usr/share/nginx/html/data.txt'
+<span class="c"># 只取出 Pod 的 IP</span>
 kubectl get pod web-0 -o jsonpath='{.status.podIP}{"\n"}'
 kubectl delete pod web-0
 kubectl wait --for=condition=Ready pod/web-0 --timeout=90s
+<span class="c"># 只取出 Pod 的 IP</span>
 kubectl get pod web-0 -o jsonpath='{.status.podIP}{"\n"}'
 kubectl exec web-0 -- cat /usr/share/nginx/html/data.txt</pre></div>
 <div class="explain">
@@ -460,6 +464,7 @@ kubectl rollout status deploy/nginx --timeout=120s</pre></div>
 </div>
 <p>改成「更新後每秒印一次所有 Pod 的狀態」：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl set image deployment/nginx nginx=nginx:1.16
+<span class="c"># 每秒印一次 Pod 清單（名稱、READY、STATUS），共 6 次，用來看新舊 Pod 交替</span>
 for i in 1 2 3 4 5 6; do echo "[t=$i]"; kubectl get pods --no-headers | awk '{print "  "$1, $2, $3}' | sort; sleep 1; done</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl set image deployment/nginx nginx=nginx:1.16</code><span>更新 image，立刻觸發更新。</span></div>
@@ -479,9 +484,11 @@ for i in 1 2 3 4 5 6; do echo "[t=$i]"; kubectl get pods --no-headers | awk '{pr
   nginx-56f9f997c4-q2v5s 0/1 ContainerCreating</pre>
 <p><b>舊 Pod 全部同時關掉，然後才建新的</b>。這段空窗期使用者連不到服務。</p>
 <p>改成 RollingUpdate（<code>sed</code> 換掉策略，存成新檔）：</p>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>sed 's/type: Recreate/type: RollingUpdate/' nginx.yaml &gt; nginx-rolling.yaml
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 複製 nginx.yaml，把 Recreate 換成 RollingUpdate，存成新檔</span>
+sed 's/type: Recreate/type: RollingUpdate/' nginx.yaml &gt; nginx-rolling.yaml
 kubectl rollout status deploy/nginx --timeout=120s
 kubectl apply -f nginx-rolling.yaml
+<span class="c"># 每秒印一次 Pod 清單（名稱、READY、STATUS），共 9 次，用來看新舊 Pod 交替</span>
 for i in 1 2 3 4 5 6 7 8 9; do echo "[t=$i]"; kubectl get pods --no-headers | awk '{print "  "$1, $2, $3}' | sort; sleep 1; done</pre></div>
 <div class="explain">
   <div class="row"><code>sed 's/type: Recreate/type: RollingUpdate/' nginx.yaml &gt; nginx-rolling.yaml</code><span>把檔案中的 <code>type: Recreate</code> 換成 <code>type: RollingUpdate</code>，輸出存成新檔。</span></div>
@@ -571,7 +578,8 @@ t=14  總數=4 (Terminating=1, Ready=3, 未Ready=0)
 t=15  總數=3 (Terminating=0, Ready=3, 未Ready=0)   ← 完成</pre>
 <p><b>Ready 的 Pod 從頭到尾不低於 3 個</b>；每個新 Pod 多等 5 秒，所以比預設慢。</p>
 <details class="more"><summary>延伸：maxSurge 與 maxUnavailable 不能同時是 0</summary>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>sed 's/maxSurge: 1/maxSurge: 0/' surge.yaml &gt; bad-surge.yaml
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 複製 surge.yaml，把 maxSurge: 1 換成 0，存成新檔</span>
+sed 's/maxSurge: 1/maxSurge: 0/' surge.yaml &gt; bad-surge.yaml
 kubectl apply -f bad-surge.yaml</pre></div>
 <div class="explain">
   <div class="row"><code>sed 's/maxSurge: 1/maxSurge: 0/' surge.yaml &gt; bad-surge.yaml</code><span>把 <code>maxSurge</code> 改成 0，<code>maxUnavailable</code> 本來就是 0，輸出成另一份檔案。</span></div>
@@ -622,6 +630,7 @@ kubectl rollout history deploy nginx</pre></div>
 <h2 id="rollback"><span class="n">09</span>Rollback：退回上一版，與 restart</h2>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl rollout undo deployment/nginx
 kubectl rollout status deploy/nginx --timeout=120s
+<span class="c"># 只取出第一個 container 的 image</span>
 kubectl get deploy nginx -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
 kubectl rollout history deploy nginx</pre></div>
 <div class="explain">
@@ -639,6 +648,7 @@ kubectl rollout history deploy nginx</pre></div>
 <h3>退回指定的版本：--to-revision</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl rollout undo deployment/nginx --to-revision=2
 kubectl rollout status deploy/nginx --timeout=120s
+<span class="c"># 只取出第一個 container 的 image</span>
 kubectl get deploy nginx -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
 kubectl rollout history deploy nginx</pre></div>
 <div class="explain">

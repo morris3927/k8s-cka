@@ -97,8 +97,11 @@ kubectl wait --for=condition=Ready pod/web --timeout=60s</pre></div>
 </div>
 <h3>少打字的另一招：alias k=kubectl 與 Tab 補全</h3>
 <p>把 <code>kubectl</code> 縮成 <code>k</code> 並開 Tab 補全（zsh）：</p>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>echo 'alias k=kubectl' &gt;&gt; ~/.zshrc
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 在設定檔最後加一行：讓 k 等於 kubectl</span>
+echo 'alias k=kubectl' &gt;&gt; ~/.zshrc
+<span class="c"># 載入 kubectl 的 Tab 補全</span>
 echo 'source &lt;(kubectl completion zsh)' &gt;&gt; ~/.zshrc
+<span class="c"># 讓 k 也能用 kubectl 的 Tab 補全</span>
 echo 'compdef k=kubectl' &gt;&gt; ~/.zshrc
 source ~/.zshrc
 k get pod</pre></div>
@@ -152,7 +155,9 @@ kubectl describe pod web</pre></div>
   <div class="row"><code>kubectl describe pod web</code><span>看單一物件的詳細資訊與 Events，<b>排錯的第一步</b>。<span class="see"><code>Name</code>、<code>Node</code>、<code>IP</code>、<code>Containers</code>、<code>Events</code> 等區塊</span></span></div>
 </div>
 <p><code>-o jsonpath</code> 可以只取一個欄位，常用來取 IP 或 Node：</p>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl get pod web -o jsonpath='{.status.podIP}{"\n"}'
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 只取出 Pod 的 IP</span>
+kubectl get pod web -o jsonpath='{.status.podIP}{"\n"}'
+<span class="c"># 只取出 Pod 跑在哪個 Node</span>
 kubectl get pod web -o jsonpath='{.spec.nodeName}{"\n"}'</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl get pod web -o jsonpath='{.status.podIP}{"\n"}'</code><span>只取 Pod 的 IP。<code>{.a.b}</code> 是欄位路徑，<code>{"\n"}</code> 結尾換行。<span class="see">例如 <code>10.244.0.8</code></span></span></div>
@@ -172,6 +177,7 @@ kubectl get svc web2</pre></div>
 </div>
 <h3>更新 Pod 的 image</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl set image pod web web=nginx:1.19.1
+<span class="c"># 只取出第一個 container 的 image</span>
 kubectl get pod web -o jsonpath='{.spec.containers[0].image}{"\n"}'</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl set image pod web web=nginx:1.19.1</code><span>更新 Pod 的 image，格式是 <code>container名=新image</code>。<b>用 <code>kubectl run</code> 建的 Pod，container 名字預設等於 Pod 名字</b>，所以這裡是 <code>web=…</code>。<span class="see"><code>pod/web image updated</code></span></span></div>
@@ -224,7 +230,8 @@ kubectl exec web -- ls /tmp</pre></div>
 <tr><td>看更新進度</td><td><code>kubectl rollout status deploy 名字</code></td></tr>
 </table></div>
 <p>這些上一篇做過，這裡只放速查。只補 Service 的兩個指令：</p>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl expose deploy nginx --port 80 --target-port 80 --name nginx-svc --type ClusterIP
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 為 Deployment 建 Service：對外 80、轉到 Pod 的 80</span>
+kubectl expose deploy nginx --port 80 --target-port 80 --name nginx-svc --type ClusterIP
 kubectl get svc nginx-svc
 kubectl create service clusterip my-svc --tcp 80:80
 kubectl get svc my-svc</pre></div>
@@ -248,6 +255,7 @@ kubectl get svc my-svc</pre></div>
 <h3>技巧 1：不要手寫 YAML，用 --dry-run=client -o yaml 產生樣本</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run demo --image nginx --dry-run=client -o yaml
 kubectl expose deploy nginx --port 80 --dry-run=client -o yaml
+<span class="c"># 產生 Deployment 的 YAML 存成 d1.yaml（--dry-run 不會真的建立）</span>
 kubectl create deploy d1 --image nginx --replicas 2 --dry-run=client -o yaml &gt; d1.yaml
 kubectl apply -f d1.yaml</pre></div>
 <div class="explain">
@@ -295,7 +303,8 @@ echo $KUBE_EDITOR</pre></div>
   <div class="row"><code>echo $KUBE_EDITOR</code><span>確認。<span class="see"><code>nano</code></span></span></div>
 </div>
 <h3>情境一：更新 Deployment 的 image</h3>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl get deploy nginx -o yaml | grep -B1 -A3 "image: nginx"
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 找 image 那行，並多顯示前 1 行、後 3 行（-B 前、-A 後）</span>
+kubectl get deploy nginx -o yaml | grep -B1 -A3 "image: nginx"
 kubectl edit deploy nginx</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl get deploy nginx -o yaml | grep -B1 -A3 "image: nginx"</code><span>先看要改的區段：<code>-B1</code> 多印前 1 行、<code>-A3</code> 多印後 3 行。<span class="see"><code>- image: nginx</code>、<code>imagePullPolicy: Always</code>、<code>name: nginx</code>、<code>resources: {}</code></span></span></div>
@@ -337,6 +346,7 @@ error: Edit cancelled, no valid changes were saved.</pre>
 <p>用備份檔救回你的修改：<code>kubectl replace --force</code> 會<b>刪掉現有的 Pod，再依檔案重建</b>（把路徑換成你螢幕上印的）：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl replace -f 備份檔路徑 --force --grace-period=0
 kubectl wait --for=condition=Ready pod/np --timeout=60s
+<span class="c"># 只看 CPU 相關的行（-i 不分大小寫）</span>
 kubectl describe po np | grep -i cpu</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl replace -f 備份檔路徑 --force --grace-period=0</code><span>用備份檔取代現有的 Pod：先刪、再建。<code>--grace-period=0</code> 讓刪除立刻完成。<span class="see"><code>pod "np" deleted from default namespace</code>、<code>pod/np replaced</code></span></span></div>
@@ -372,7 +382,9 @@ kubectl replace -f np.yaml --force --grace-period=0</pre></div>
 <p><code>kubectl patch</code> 不經過編輯器，直接用一段 JSON 指定要改的欄位，適合腳本與自動化。</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run pp --image nginx
 kubectl wait --for=condition=Ready pod/pp --timeout=60s
+<span class="c"># 用 JSON 只把 container pp 的 image 改成 nginx:1.19.1</span>
 kubectl patch po pp -p '{"spec":{"containers":[{"name":"pp","image":"nginx:1.19.1"}]}}'
+<span class="c"># 只取出第一個 container 的 image</span>
 kubectl get po pp -o jsonpath='{.spec.containers[0].image}{"\n"}'</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl run pp --image nginx</code><span>建一個 Pod <code>pp</code>（container 名也是 <code>pp</code>）。</span></div>
@@ -380,14 +392,17 @@ kubectl get po pp -o jsonpath='{.spec.containers[0].image}{"\n"}'</pre></div>
   <div class="row"><code>kubectl get po pp -o jsonpath='{.spec.containers[0].image}…'</code><span>確認 image。<span class="see"><code>nginx:1.19.1</code></span></span></div>
 </div>
 <p><b>先預覽再執行</b>：加 <code>--dry-run=client -o yaml</code>，只印出「改完會變怎樣」，不真的改：</p>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl patch po pp -p '{"spec":{"containers":[{"name":"pp","image":"nginx:1.20"}]}}' --dry-run=client -o yaml | grep image:
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 預覽 patch 後的結果（不會真改），只看 image 那行</span>
+kubectl patch po pp -p '{"spec":{"containers":[{"name":"pp","image":"nginx:1.20"}]}}' --dry-run=client -o yaml | grep image:
+<span class="c"># 只取出第一個 container 的 image</span>
 kubectl get po pp -o jsonpath='{.spec.containers[0].image}{"\n"}'</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl patch … nginx:1.20 … --dry-run=client -o yaml | grep image:</code><span>預覽。<span class="see">看到 <code>image: nginx:1.20</code></span></span></div>
   <div class="row"><code>kubectl get po pp -o jsonpath=…</code><span>再確認真的沒改。<span class="see">還是 <b><code>nginx:1.19.1</code></b>，沒被改動</span></span></div>
 </div>
 <p>JSON 裡的 <code>name</code> 要寫對 container 的名字。寫錯會怎樣：</p>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl patch po pp -p '{"spec":{"containers":[{"name":"nosuch","image":"nginx:1.21"}]}}'</pre></div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 用 JSON 只改 image，但 container 名字故意寫錯（nosuch），看會怎樣</span>
+kubectl patch po pp -p '{"spec":{"containers":[{"name":"nosuch","image":"nginx:1.21"}]}}'</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl patch … "name":"nosuch" …</code><span><code>name</code> 指到一個不存在的 container。<span class="see"><b><code>The Pod "pp" is invalid: spec.containers: Forbidden: pod updates may not add or remove containers</code></b></span></span></div>
 </div>

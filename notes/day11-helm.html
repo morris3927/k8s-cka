@@ -102,6 +102,7 @@ pwd</pre></div>
 <p>範例 chart 由原文作者提供：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>git clone https://github.com/michaelchen1225/helm-demo.git
 cd helm-demo
+<span class="c"># 列出所有檔案（排除 .git），依名稱排序</span>
 find . -type f -not -path './.git/*' | sort</pre></div>
 <div class="explain">
   <div class="row"><code>git clone https://github.com/michaelchen1225/helm-demo.git</code><span>把範例 chart 下載到本機。<span class="see"><code>Cloning into 'helm-demo'...</code></span></span></div>
@@ -234,7 +235,8 @@ helm list</pre></div>
 </div>
 <p>注意：Deployment 有 release 前綴（模板用了 <code>.Release.Name</code>），Service 仍是 <b><code>nginx-deploy-svc</code></b>（模板沒改它），§06 會因此出問題。</p>
 <h3>升級：改 values.yaml 再 upgrade</h3>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>sed -i '' 's/^replicas: 3/replicas: 1/' helm-demo/values.yaml
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 直接改檔案：把 replicas: 3 改成 1（macOS 的 -i 後面要加 ''）</span>
+sed -i '' 's/^replicas: 3/replicas: 1/' helm-demo/values.yaml
 cat helm-demo/values.yaml
 helm upgrade first-chart ./helm-demo
 kubectl get deploy first-chart-nginx-deploy</pre></div>
@@ -281,6 +283,7 @@ kubectl get deploy,svc</pre></div>
 <h2 id="values"><span class="n">06</span>調整參數：--set 與 --values</h2>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm install first-chart ./helm-demo --set image.tag=1.16
 kubectl rollout status deploy/first-chart-nginx-deploy --timeout=120s
+<span class="c"># 只取出第一個 container 的 image（結尾 {"\n"} 是換行）</span>
 kubectl get deploy first-chart-nginx-deploy -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
 helm get values first-chart</pre></div>
 <div class="explain">
@@ -295,9 +298,11 @@ helm get values first-chart</pre></div>
 </div>
 <p>另外可以用 <code>--values</code>（可簡寫 <code>-f</code>）指定另一個 YAML 檔，<b>只覆蓋你寫的那幾個值</b>，沒寫的沿用 <code>values.yaml</code>：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm uninstall first-chart
+<span class="c"># 寫一份只含 replicas: 2 的 values 檔</span>
 printf 'replicas: 2\n' &gt; prod-values.yaml
 helm install new-value-chart ./helm-demo --values prod-values.yaml
 kubectl rollout status deploy/new-value-chart-nginx-deploy --timeout=90s
+<span class="c"># 只取出副本數與第一個 container 的 image</span>
 kubectl get deploy new-value-chart-nginx-deploy -o jsonpath='{.spec.replicas} {.spec.template.spec.containers[0].image}{"\n"}'
 helm get values new-value-chart</pre></div>
 <div class="explain">
@@ -339,6 +344,7 @@ tar -tzf helm-demo-0.1.0.tgz</pre></div>
   <p><code>git clone</code> 來的 chart 會連 <code>.git/</code> 一起打包（33 個檔案）。放一個 <code>.helmignore</code>（用法同 <code>.gitignore</code>）排除，下面重打包後只剩 6 個。</p>
 </div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>rm helm-demo-0.1.0.tgz
+<span class="c"># 寫一份 .helmignore，打包時略過 .git 與 .DS_Store</span>
 printf '.git/\n.DS_Store\n' &gt; helm-demo/.helmignore
 helm package ./helm-demo
 tar -tzf helm-demo-0.1.0.tgz</pre></div>
@@ -465,6 +471,7 @@ helm plugin list</pre></div>
 <p>不加 <code>--verify=false</code> 會報 <code>plugin source does not support verification</code>。</p>
 <p>比較需要至少 2 個 revision，先製造一段歷史（升級再退回），再比較：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm install first-chart ./helm-demo
+<span class="c"># 直接改檔案：把 replicas: 1 改成 2（macOS 的 -i 後面要加 ''）</span>
 sed -i '' 's/^replicas: 1/replicas: 2/' helm-demo/values.yaml
 helm upgrade first-chart ./helm-demo
 helm rollback first-chart 1

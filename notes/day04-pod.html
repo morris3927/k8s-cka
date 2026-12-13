@@ -233,7 +233,8 @@ status: {}</pre>
 <!-- 5 -->
 <h2 id="multi"><span class="n">05</span>多容器 Pod</h2>
 <p><code>kubectl run</code> 沒辦法建出多個 container 的 Pod，所以要先產生樣本、存成檔、再加第二個 container：</p>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run multi-container-pod --image=nginx --dry-run=client -o yaml &gt; multi-container-pod.yaml
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 產生 Pod 的 YAML 樣本存成檔案（--dry-run 不會真的建立）</span>
+kubectl run multi-container-pod --image=nginx --dry-run=client -o yaml &gt; multi-container-pod.yaml
 vim multi-container-pod.yaml</pre></div>
 <div class="explain">
   <div class="row"><code>… -o yaml &gt; multi-container-pod.yaml</code><span><code>&gt;</code> 把原本印在螢幕的 YAML 寫進檔案。</span></div>
@@ -311,7 +312,8 @@ kubectl exec -it busybox -- /bin/sh</pre></div>
 </div>
 
 <h3>取出 Pod 的特定資訊（jsonpath）</h3>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl get pod busybox -o jsonpath='{.status.podIP}'</pre></div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 只取出 Pod 的 IP</span>
+kubectl get pod busybox -o jsonpath='{.status.podIP}'</pre></div>
 <div class="explain">
   <div class="row"><code>-o jsonpath='{.status.podIP}'</code><span>把 Pod 的完整資料當成一棵樹，只取出 <code>.status.podIP</code> 這個欄位。適合拿來存進變數或餵給別的指令。<span class="see">一個 IP，如 10.244.0.7（沒有換行，提示列會接在後面）</span></span></div>
 </div>

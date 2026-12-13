@@ -168,25 +168,7 @@ kubectl get ns</pre></div>
 </div>
 <h3>把 Pod 放進指定的 namespace</h3>
 <p>有兩種方式：<b>YAML 裡寫 <code>metadata.namespace</code></b>，或<b>指令加 <code>-n 名字</code></b>。先看 YAML 版。</p>
-<p>原文的範例 YAML 縮排不對（<code>- name:</code> 與 <code>image:</code> 沒對齊），故意存成檔案示範：</p>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; bad-indent.yaml &lt;&lt;'EOF'
-apiVersion: v1
-kind: Pod
-metadata:
-  namespace: dev
-  name: my-dev-pod
-spec:
-   containers:
-   - name: my-dev-pod
-      image: nginx
-EOF
-kubectl apply -f bad-indent.yaml</pre></div>
-<div class="explain">
-  <div class="row"><code>cat &gt; bad-indent.yaml &lt;&lt;'EOF' … EOF</code><span>把<b>原文那份縮排有誤的</b>內容寫成檔案（刻意示範錯誤）。</span></div>
-  <div class="row"><code>kubectl apply -f bad-indent.yaml</code><span>嘗試建立。<span class="see"><code>error: error parsing bad-indent.yaml: error converting YAML to JSON: yaml: line 9: mapping values are not allowed in this context</code></span></span></div>
-</div>
-<p>錯誤訊息裡的 <code>line 9</code> 就是 <code>image: nginx</code> 那一行。<b>看到 <code>mapping values are not allowed</code>，通常就是縮排對不齊</b>，這是 YAML 最常見的錯誤。</p>
-<p>正確版（<code>- name</code> 和 <code>image</code> 對齊，各縮 2 格與 4 格）：</p>
+<p>寫成檔案（<b>YAML 只能用空格縮排</b>，<code>- name:</code> 與 <code>image:</code> 要對齊；縮排不齊會報 <code>mapping values are not allowed in this context</code>）：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; my-dev-pod.yaml &lt;&lt;'EOF'
 apiVersion: v1
 kind: Pod
@@ -207,6 +189,7 @@ kubectl apply -f my-dev-pod.yaml</pre></div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl -n dev run web --image nginx
 kubectl get pod
 kubectl -n dev get pod
+<span class="c"># 列出所有 namespace 的 Pod，排除 kube-system（-v 反向）</span>
 kubectl get pod -A | grep -v kube-system</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl -n dev run web --image nginx</code><span><code>-n dev</code> 指定在 <code>dev</code> 這個 namespace 操作；<code>run</code> 建一個叫 <code>web</code> 的 Pod。<span class="see"><code>pod/web created</code></span></span></div>
@@ -315,6 +298,7 @@ kubectl apply -f nginx-deploy-svc.yaml</pre></div>
 </div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl describe service nginx-deploy-svc
 kubectl get endpointslices -l kubernetes.io/service-name=nginx-deploy-svc
+<span class="c"># 取出所有帶 app=nginx-deploy 的 Pod 的 IP</span>
 kubectl get pods -l app=nginx-deploy -o jsonpath='{.items[*].status.podIP}'</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl describe service nginx-deploy-svc</code><span>看這個 Service 的完整資訊。<span class="see"><code>Type: ClusterIP</code>、一個 <code>IP:</code>（Service 的固定 IP）、<code>Port: &lt;unset&gt; 80/TCP</code>、<code>TargetPort: 80/TCP</code>、<b><code>Endpoints:</code> 後面列出 3 個 <code>IP:80</code></b></span></span></div>
@@ -335,7 +319,8 @@ nginx-deploy-svc   10.244.0.10:80,10.244.0.7:80,10.244.0.9:80   0s</pre>
 <pre class="diagram">&lt;service名&gt;.&lt;namespace&gt;.svc.cluster.local</pre>
 <p><code>svc</code> 表示這是 Service，<code>cluster.local</code> 是叢集預設的網域。<b>同一個 namespace 內可以只寫 service 名；跨 namespace 要寫到 namespace。</b> 分三種情況看。</p>
 <h3>先試原文的做法：在 Mac 上 curl Service 的 IP</h3>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>SERVICE_IP=$(kubectl get svc nginx-deploy-svc -o jsonpath='{.spec.clusterIP}')
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 取出 Service 的 ClusterIP，存進變數 SERVICE_IP</span>
+SERVICE_IP=$(kubectl get svc nginx-deploy-svc -o jsonpath='{.spec.clusterIP}')
 echo $SERVICE_IP
 curl -m 3 $SERVICE_IP:80</pre></div>
 <div class="explain">
@@ -361,8 +346,13 @@ Args:  ["curl", "nginx-deploy-svc.default.svc.cluster.local"]</pre>
 <div class="explain">
   <div class="row"><code>kubectl create namespace dev</code><span>建 <code>dev</code>。<span class="see"><code>namespace/dev created</code>（已存在就會報 AlreadyExists，不用理會）</span></span></div>
 </div>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run curl-full -n dev --image curlimages/curl --restart=Never --command -- curl -s -m 5 -o /dev/null -w "%{http_code}\n" nginx-deploy-svc.default.svc.cluster.local
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 在 dev 裡，用完整名稱連 default 的 Service</span>
+kubectl run curl-full -n dev --image curlimages/curl --restart=Never --command -- curl -s -m 5 -o /dev/null -w "%{http_code}\n" nginx-deploy-svc.default.svc.cluster.local
+
+<span class="c"># 在 dev 裡，只寫 Service 名（沒帶 namespace）</span>
 kubectl run curl-short -n dev --image curlimages/curl --restart=Never --command -- curl -s -m 5 -o /dev/null -w "%{http_code}\n" nginx-deploy-svc
+
+<span class="c"># 在 default 裡，只寫 Service 名</span>
 kubectl run curl-same -n default --image curlimages/curl --restart=Never --command -- curl -s -m 5 -o /dev/null -w "%{http_code}\n" nginx-deploy-svc</pre></div>
 <div class="explain">
   <div class="row"><code>--image curlimages/curl</code><span>用專門的 curl 工具 image。</span></div>
@@ -426,7 +416,8 @@ kubectl get svc nginx-deploy-svc</pre></div>
 </table></div>
 <p>流量路徑：<code>Node:30010</code> → Service <code>80</code> → Pod <code>80</code>。</p>
 <h3>試試原文的做法：在 Mac 上連 NodePort</h3>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>NODE_PORT=$(kubectl get svc nginx-deploy-svc -o jsonpath='{.spec.ports[0].nodePort}')
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 取出 Service 的 NodePort 號碼，存進變數 NODE_PORT</span>
+NODE_PORT=$(kubectl get svc nginx-deploy-svc -o jsonpath='{.spec.ports[0].nodePort}')
 echo $NODE_PORT
 curl -m 3 localhost:$NODE_PORT</pre></div>
 <div class="explain">
@@ -435,7 +426,8 @@ curl -m 3 localhost:$NODE_PORT</pre></div>
 </div>
 <p>在 Mac 上失敗，因為 kind 的 Node 是 Docker container，<b>NodePort 開在那個 container 裡，沒有對應到你 Mac 的 port</b>。連 Node container 的 IP 也不通。</p>
 <p>不過 NodePort 本身是好的。進到 Node 裡面測，就會通：</p>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>docker exec &lt;叢集名&gt;-control-plane curl -s -m 4 -o /dev/null -w "%{http_code}\n" localhost:30010</pre></div>
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 在 Node 容器裡用 curl 連 NodePort，只印 HTTP 狀態碼</span>
+docker exec &lt;叢集名&gt;-control-plane curl -s -m 4 -o /dev/null -w "%{http_code}\n" localhost:30010</pre></div>
 <div class="explain">
   <div class="row"><code>docker exec &lt;叢集名&gt;-control-plane</code><span>在 Node（Docker container）裡執行指令。叢集名換成你的，例如 <code>practice-control-plane</code>。</span></div>
   <div class="row"><code>curl -s -m 4 -o /dev/null -w "%{http_code}\n" localhost:30010</code><span>在 <b>Node 裡面</b>連它自己的 30010。<span class="see"><code>200</code></span></span></div>
@@ -471,6 +463,7 @@ cat kind-pm.yaml</pre></div>
 <p>刪掉舊叢集，用設定檔重建（<code>--name</code> 換成你的叢集名）：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kind delete cluster --name practice
 kind create cluster --name practice --config kind-pm.yaml
+<span class="c"># 看 Node 容器有沒有把 30010 對應到你的 Mac</span>
 docker port practice-control-plane | grep 30010</pre></div>
 <div class="explain">
   <div class="row"><code>kind delete cluster --name practice</code><span>刪掉舊叢集。<span class="see"><code>Deleted nodes: ["practice-control-plane"]</code></span></span></div>
@@ -481,6 +474,7 @@ docker port practice-control-plane | grep 30010</pre></div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl create deploy nginx-deploy --image nginx --port 80 --replicas 2
 kubectl rollout status deploy/nginx-deploy --timeout=120s
 kubectl apply -f nginx-deploy-svc.yaml
+<span class="c"># 只印 HTTP 狀態碼（-s 靜音、-m 5 最多等 5 秒、-o /dev/null 丟掉內容）</span>
 curl -s -m 5 -o /dev/null -w "%{http_code}\n" localhost:30010</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl create deploy nginx-deploy … --replicas 2</code><span>重建 Deployment（舊的隨叢集刪掉了）。這裡用 2 個副本就夠。</span></div>
@@ -494,9 +488,11 @@ curl -s -m 5 -o /dev/null -w "%{http_code}\n" localhost:30010</pre></div>
 </div>
 </details>
 <h3>用指令建 Service</h3>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl expose deploy nginx-deploy --type=NodePort --name=svc-expose --port=80 --target-port=80
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 為 Deployment 建 NodePort Service：對外 80、轉到 Pod 的 80</span>
+kubectl expose deploy nginx-deploy --type=NodePort --name=svc-expose --port=80 --target-port=80
 kubectl get svc svc-expose
 kubectl create service nodeport my-service --tcp=80:80 --node-port=30011
+<span class="c"># 只取出 Service 的 selector</span>
 kubectl get svc my-service -o jsonpath='{.spec.selector}'</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl expose deploy nginx-deploy --type=NodePort --name=svc-expose --port=80 --target-port=80</code><span>為已存在的 Deployment 建一個 Service：<code>--type</code> 類型、<code>--name</code> 名字、<code>--port</code> Service 的 port、<code>--target-port</code> Pod 的 port。<b>這個指令沒辦法指定 nodePort</b>。<span class="see"><code>service/svc-expose exposed</code>；PORT(S) 欄是 <code>80:隨機的port/TCP</code></span></span></div>
@@ -637,8 +633,10 @@ kubectl get svc nginx</pre></div>
 </div>
 <p>Pod 名字是固定的 <code>nginx-0</code> ~ <code>nginx-2</code>，這是 StatefulSet 與 Deployment（名字帶隨機雜湊）的差別。</p>
 <p>接著用 <code>nslookup</code> 查這個 Headless Service 的名字，並拿一般 Service 對照（<code>busybox:1.28</code> 的 <code>nslookup</code> 才能正常運作，所以指定這個版本）：</p>
-<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl run test2 --image=busybox:1.28 --restart=Never -- nslookup nginx.default.svc.cluster.local
+<div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span><span class="c"># 用一個一次性 Pod 查這個 DNS 名稱（--restart=Never 跑完就結束）</span>
+kubectl run test2 --image=busybox:1.28 --restart=Never -- nslookup nginx.default.svc.cluster.local
 kubectl logs test2
+<span class="c"># 用一個一次性 Pod 查這個 DNS 名稱（--restart=Never 跑完就結束）</span>
 kubectl run test3 --image=busybox:1.28 --restart=Never -- nslookup nginx-deploy-svc.default.svc.cluster.local
 kubectl logs test3</pre></div>
 <div class="explain">

@@ -114,3 +114,6 @@ details.more { margin: 14px 0; border: 1px solid var(--border, #e3e3e3); border-
 details.more > summary { cursor: pointer; padding: 10px 0; color: var(--muted, #666); font-weight: 600; }
 details.more[open] > summary { border-bottom: 1px solid var(--border, #e3e3e3); margin-bottom: 10px; }
 details.more p:last-child { margin-bottom: 12px; }
+
+/* 指令區塊內的說明註解：較淡，與指令區分 */
+.cmd pre .c { color: var(--code-muted); }
