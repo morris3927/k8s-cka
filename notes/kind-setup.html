@@ -23,7 +23,6 @@
   <h1>在 Mac 上用 kind 建第一個叢集</h1>
   <p class="lead">用 Docker container 假裝成多台機器，幾十秒建好一個真的 Kubernetes 叢集。這篇帶你裝好 kind、建出叢集、確認每個元件都在、做第一個實驗，最後學會砍掉重來。</p>
   <div class="meta">
-    <span class="tag draft">草稿・第 2～3 節已實測，第 4 節起尚未</span>
     <span class="tag">kind v0.33.0</span>
     <span class="tag">K8s v1.37.0（kind 預設）</span>
     <span class="tag">kubectl v1.37.3</span>
@@ -52,7 +51,7 @@
 
 <div class="box">
   <span class="t">這篇怎麼讀</span>
-  <p>標示 <span class="src doc">官方文件</span> 的內容來自 kind 官方文件。最後一節「實測紀錄」留給你做完後填。</p>
+  <p>標示 <span class="src doc">官方文件</span> 的內容來自 kind 官方文件。最後一節是留給你記錄自己的操作。</p>
 </div>
 
 <!-- 1 -->
@@ -479,7 +478,7 @@ kind delete cluster --name practice</pre></div>
 
 <!-- 11 -->
 <h2 id="log"><span class="n">11</span>我的實測紀錄</h2>
-<p>實際做完之後填這裡。只寫真的發生過的事：輸出、錯誤訊息、花了多久、怎麼解。</p>
+<p>做完之後填在這裡：輸出、錯誤訊息、花了多久、怎麼解。</p>
 <div class="tbl"><table>
 <tr><th>日期</th><th>做了什麼</th><th>結果 / 錯誤訊息</th><th>原因與解法</th></tr>
 <tr><td>2026-12-03</td><td><code>kubectl version --client</code></td><td>v1.32.2，<code>which kubectl</code> 是 <code>/usr/local/bin/kubectl</code>（Docker Desktop 內附的連結）</td><td>版本比叢集（v1.37.0）舊太多。<code>brew install kubernetes-cli</code> 後，把 <code>/opt/homebrew/bin</code> 放到 PATH 最前面才換成新版（見步驟 3）</td></tr>

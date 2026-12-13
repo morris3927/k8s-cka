@@ -143,7 +143,7 @@ cd helm-demo</pre></div>
   <div class="row"><code>helm create helm-demo-2</code><span>產生一個叫 <code>helm-demo-2</code> 的 chart 骨架。<span class="see"><code>Creating helm-demo-2</code></span></span></div>
   <div class="row"><code>find helm-demo-2 -type f | sort</code><span>看骨架裡有哪些檔案。<span class="see"><code>Chart.yaml</code>、<code>values.yaml</code>、<code>.helmignore</code>、<code>templates/</code> 底下有 <code>deployment.yaml</code>、<code>service.yaml</code>、<code>ingress.yaml</code>、<code>hpa.yaml</code>、<code>_helpers.tpl</code>、<code>NOTES.txt</code>、<code>tests/test-connection.yaml</code> 等</span></span></div>
   <div class="row"><code>rm -r helm-demo-2</code><span>刪掉這個示範用的資料夾。</span></div>
-  <div class="row"><code>cd helm-demo</code><span>回到我們的範例 chart。</span></div>
+  <div class="row"><code>cd helm-demo</code><span>回到範例 chart 的資料夾。</span></div>
 </div>
 
 <h2 id="template"><span class="n">04</span>把寫死的值改成變數：模板語法</h2>
@@ -463,7 +463,7 @@ helm plugin list</pre></div>
   <div class="row"><code>helm plugin list</code><span>列出已安裝外掛。<span class="see"><code>diff   3.15.16   cli/v1   legacy …</code></span></span></div>
 </div>
 <p>不加 <code>--verify=false</code> 會報 <code>plugin source does not support verification</code>。</p>
-<p>比較需要至少 2 個 revision，我們先製造一段歷史（升級再退回），再比較：</p>
+<p>比較需要至少 2 個 revision，先製造一段歷史（升級再退回），再比較：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>helm install first-chart ./helm-demo
 sed -i '' 's/^replicas: 1/replicas: 2/' helm-demo/values.yaml
 helm upgrade first-chart ./helm-demo

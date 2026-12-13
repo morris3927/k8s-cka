@@ -49,7 +49,7 @@
 
 <div class="box ok">
   <span class="t">這一頁怎麼來的</span>
-  <p>每個「看到：」都是在全新的 kind 叢集上實際跑出來的。名稱、IP、時間每次不同；其他不一樣就是有問題，貼給我看。</p>
+  <p>每個「看到：」是照本頁指令跑出的輸出。名稱、IP、時間每次不同；其他不一樣就是有問題，貼給我看。</p>
 </div>
 
 <!-- 1 -->
@@ -139,7 +139,7 @@ spec:
   <div class="row"><code>containers:</code><span>Pod 裡要跑的 container 清單。注意是<b>複數</b>，因為一個 Pod 可以有多個。</span></div>
   <div class="row"><code>- name: nginx</code><span>清單的第一項，container 的名字叫 nginx（<code>-</code> 表示清單裡的一項）。</span></div>
   <div class="row"><code>image: nginx:1.14.2</code><span>用哪個 image，冒號後面是版本標籤。這裡刻意用舊版 1.14.2。</span></div>
-  <div class="row"><code>ports:<br>- containerPort: 80</code><span>聲明這個 container 會聽 80 port。這只是<b>說明用</b>，不會真的開放或限制什麼：我實測沒寫 <code>containerPort</code> 的 Pod，nginx 的 80 port 照樣連得到（<code>200</code>）；寫了 <code>containerPort: 9999</code> 但程式實際沒聽 9999，連線失敗（curl exit 7）。真正讓外面連進來要靠 Service。</span></div>
+  <div class="row"><code>ports:<br>- containerPort: 80</code><span>聲明這個 container 會聽 80 port。這只是<b>說明用</b>，不會真的開放或限制什麼：沒寫 containerPort，程式聽的 port 照樣連得到；寫了 <code>containerPort: 9999</code> 但程式沒聽 9999，連線仍會失敗。真正讓外面連進來要靠 Service。</span></div>
 </div>
 <div class="box warn">
   <span class="t">YAML 的縮排</span>
@@ -160,7 +160,7 @@ kubectl get pod nginx</pre></div>
 
 <!-- 3 -->
 <h2 id="apply"><span class="n">03</span>apply 與 create 的差別</h2>
-<p>文章說 <code>apply -f</code> 和 <code>create -f</code> 都能建資源，推薦用 <code>apply</code>。我實際把同一份檔案重複跑了幾次：</p>
+<p>文章說 <code>apply -f</code> 和 <code>create -f</code> 都能建資源，推薦用 <code>apply</code>。把同一份檔案重複跑幾次，看差別：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl apply -f simple-pod.yaml
 kubectl create -f simple-pod.yaml</pre></div>
 <div class="explain">
@@ -203,7 +203,7 @@ kubectl get pod busybox</pre></div>
   <div class="row"><code>--dry-run=client</code><span>只在本機<b>檢查指令有沒有效，不會真的建立</b>。</span></div>
   <div class="row"><code>-o yaml</code><span>指定輸出格式為 YAML（<code>-o</code> = output）。兩個合起來：「如果我真的建，YAML 會長什麼樣？印給我看。」</span></div>
 </div>
-<p>實測輸出：</p>
+<p>輸出：</p>
 <pre class="diagram">apiVersion: v1
 kind: Pod
 metadata:
@@ -280,7 +280,7 @@ kubectl get pod -o wide
 kubectl get pod -w</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl get pod</code><span>列出 <code>default</code> namespace 的 Pod。這是目前先這樣理解，namespace 之後（Day 08）才講。</span></div>
-  <div class="row"><code>kubectl get pod -o wide</code><span>多顯示 <b>IP</b> 與 <b>NODE</b>。實測單 Node 時 NODE 全是同一台，IP 是 <code>10.244.x.x</code> 這類 Pod 網段。<span class="see">每個 Pod 有自己的 IP</span></span></div>
+  <div class="row"><code>kubectl get pod -o wide</code><span>多顯示 <b>IP</b> 與 <b>NODE</b>。單 Node 叢集的 NODE 全是同一台，IP 是 <code>10.244.x.x</code> 這類 Pod 網段。<span class="see">每個 Pod 有自己的 IP</span></span></div>
   <div class="row"><code>kubectl get pod -w</code><span>持續觀察，有變化就多印一行。<b>會佔住視窗</b>，Ctrl+C 結束。</span></div>
 </div>
 
@@ -358,7 +358,7 @@ kubectl get pod nginx</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl describe pod nginx</code><span>印出這個 Pod 的完整描述，很長。<b>只要找兩個地方</b>：Containers 底下的 <code>State</code>，和最底下的 <code>Events</code>。</span></div>
 </div>
-<p>實測重點摘錄：</p>
+<p>重點摘錄：</p>
 <pre class="diagram">    State:          Waiting
       Reason:       ImagePullBackOff
     Ready:          False
@@ -460,7 +460,7 @@ EOF</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl apply -f init-demo.yaml &amp;&amp; kubectl get pod init-demo -w</code><span><code>&amp;&amp;</code> 的意思是「前面成功了才執行後面」。建立後立刻開始觀察狀態變化。<b>會佔住視窗</b>，看到 Running 後 Ctrl+C。</span></div>
 </div>
-<p>實測每秒取樣的狀態變化：</p>
+<p>每秒取樣的狀態變化：</p>
 <pre class="diagram">t+1s  init-demo 0/1 Init:0/2
 t+2s  init-demo 0/1 Init:0/2
 t+3s  init-demo 0/1 Init:1/2      ← 第 1 個 init 結束
@@ -551,7 +551,7 @@ kubectl get pod</pre></div>
 <div class="tbl"><table>
 <tr><th>原文</th><th>問題</th><th>怎麼辦</th></tr>
 <tr><td><code>kubeclt get pod</code></td><td>錯字</td><td>是 <code>kubectl</code></td></tr>
-<tr><td><code>kubectl delete pod --force --grace-period=0</code></td><td>缺 Pod 名稱。我實測會報 <code>error: resource(s) were provided, but no name was specified</code></td><td>要加名字：<code>kubectl delete pod &lt;名&gt; --force --grace-period=0</code></td></tr>
+<tr><td><code>kubectl delete pod --force --grace-period=0</code></td><td>缺 Pod 名稱。會報 <code>error: resource(s) were provided, but no name was specified</code></td><td>要加名字：<code>kubectl delete pod &lt;名&gt; --force --grace-period=0</code></td></tr>
 <tr><td><code>wget https://k8s.io/examples/pods/simple-pod.yaml</code></td><td>macOS 沒有 <code>wget</code></td><td>本頁改成直接寫入檔案；或用 <code>curl -O 網址</code></td></tr>
 <tr><td>describe 的 Events 裡 Node 叫 <code>controlplane</code></td><td>你的 Node 名不同</td><td>正常，看你自己的 Node 名</td></tr>
 <tr><td>Events 的訊息格式</td><td>新版 kubelet 事件訊息多了 <code>spec.containers{nginx}:</code> 前綴</td><td>正常，是新版的格式</td></tr>

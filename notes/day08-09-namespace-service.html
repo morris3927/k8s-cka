@@ -333,7 +333,7 @@ nginx-deploy-svc   10.244.0.10:80,10.244.0.7:80,10.244.0.9:80   0s</pre>
 <h2 id="svc-dns"><span class="n">10</span>用名字找 Service：DNS 與跨 namespace</h2>
 <p>Service 建好後，CoreDNS 會替它登記名字：</p>
 <pre class="diagram">&lt;service名&gt;.&lt;namespace&gt;.svc.cluster.local</pre>
-<p><code>svc</code> 表示這是 Service，<code>cluster.local</code> 是叢集預設的網域。<b>同一個 namespace 內可以只寫 service 名；跨 namespace 要寫到 namespace。</b> 我們實測三種情況。</p>
+<p><code>svc</code> 表示這是 Service，<code>cluster.local</code> 是叢集預設的網域。<b>同一個 namespace 內可以只寫 service 名；跨 namespace 要寫到 namespace。</b> 分三種情況看。</p>
 <h3>先試原文的做法：在 Mac 上 curl Service 的 IP</h3>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>SERVICE_IP=$(kubectl get svc nginx-deploy-svc -o jsonpath='{.spec.clusterIP}')
 echo $SERVICE_IP
@@ -434,7 +434,7 @@ curl -m 3 localhost:$NODE_PORT</pre></div>
   <div class="row"><code>curl -m 3 localhost:$NODE_PORT</code><span>連你 Mac 自己的 30010 port。<span class="see"><b>失敗</b>：<code>Connection refused</code>（結束碼 7）</span></span></div>
 </div>
 <p>在 Mac 上失敗，因為 kind 的 Node 是 Docker container，<b>NodePort 開在那個 container 裡，沒有對應到你 Mac 的 port</b>。連 Node container 的 IP 也不通。</p>
-<p>不過 NodePort 本身是好的。我進到 Node 裡面測，就會通：</p>
+<p>不過 NodePort 本身是好的。進到 Node 裡面測，就會通：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>docker exec &lt;叢集名&gt;-control-plane curl -s -m 4 -o /dev/null -w "%{http_code}\n" localhost:30010</pre></div>
 <div class="explain">
   <div class="row"><code>docker exec &lt;叢集名&gt;-control-plane</code><span>在 Node（Docker container）裡執行指令。叢集名換成你的，例如 <code>practice-control-plane</code>。</span></div>
@@ -514,7 +514,7 @@ kubectl get svc my-service -o jsonpath='{.spec.selector}'</pre></div>
 
 <h2 id="svc-others"><span class="n">12</span>ExternalName、LoadBalancer、Multi-port</h2>
 <h3>ExternalName：把 Service 名字指到外面的網域</h3>
-<p>ExternalName 背後代理的不是 Pod，而是一個<b>外部的網域名稱</b>。叢集內的人連這個 Service 時，DNS 會回傳那個外部網域。實測（用 <code>example.com</code> 當目標）：</p>
+<p>ExternalName 背後代理的不是 Pod，而是一個<b>外部的網域名稱</b>。叢集內的人連這個 Service 時，DNS 會回傳那個外部網域。例如用 <code>example.com</code> 當目標：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; ext.yaml &lt;&lt;'EOF'
 apiVersion: v1
 kind: Service
@@ -542,7 +542,7 @@ kubectl delete -f ext.yaml</pre></div>
   <div class="row"><code>kubectl delete -f ext.yaml</code><span>用檔案刪掉這個 Service。</span></div>
 </div>
 <h3>LoadBalancer：在 kind 上會一直 pending</h3>
-<p><b>LoadBalancer</b> 會向叢集外的負載平衡設備（雲端的 AWS ELB、GCP Load Balancer）要一個對外 IP，所以它主要用在雲端。在 kind 上沒有這種設備，我實測：</p>
+<p><b>LoadBalancer</b> 會向叢集外的負載平衡設備（雲端的 AWS ELB、GCP Load Balancer）要一個對外 IP，所以它主要用在雲端。在 kind 上沒有這種設備，所以：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl create service loadbalancer lb-demo --tcp=80:80
 kubectl get svc lb-demo
 kubectl delete svc lb-demo</pre></div>
@@ -553,7 +553,7 @@ kubectl delete svc lb-demo</pre></div>
 </div>
 <p>EXTERNAL-IP 一直是 <code>&lt;pending&gt;</code>，因為沒有人（雲端）替它配 IP。官方有個 <code>cloud-provider-kind</code> 工具可以補這個，這裡沒做。PORT(S) 欄仍然會分到一個 nodePort。</p>
 <h3>Multi-port：一個 Service 代理 Pod 的多個 port</h3>
-<p>Pod 開了多個 port 時，一個 Service 可以同時代理，每個 port 要有 <code>name</code>。原文的範例用的是自己的 label，跑不起來，所以我改成指向本頁的 <code>nginx-deploy</code>（nginx 只聽 80，我讓 Service 的 8080 也轉進 80）：</p>
+<p>Pod 開了多個 port 時，一個 Service 可以同時代理，每個 port 要有 <code>name</code>。原文範例的 label 在本頁對不上，這裡改成指向本頁的 <code>nginx-deploy</code>（nginx 只聽 80，所以讓 Service 的 8080 也轉進 80）：</p>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>cat &gt; multi-port.yaml &lt;&lt;'EOF'
 apiVersion: v1
 kind: Service
@@ -703,7 +703,7 @@ kubectl delete svc nginx-svc</pre></div>
 <tr><td>Namespace 的 Pod YAML 範例</td><td><code>containers:</code> 底下 <code>- name:</code> 與 <code>image:</code> 縮排不對齊。報 <code>mapping values are not allowed in this context</code></td><td>本頁給了縮排正確的版本</td></tr>
 <tr><td><code>curl $SERVICE_IP:80</code></td><td>Mac 連不到 ClusterIP，逾時（結束碼 28）</td><td>進到叢集裡的 Pod 測（本頁 §10）</td></tr>
 <tr><td><code>kubectl run test --image nginx -n kube-system -- curl …</code></td><td><code>--</code> 後面變成 nginx 的 args；curl 有跑，但 nginx 沒啟動、Pod 進入 <code>CrashLoopBackOff</code></td><td>改用 <code>curlimages/curl</code>，加 <code>--restart=Never --command --</code></td></tr>
-<tr><td><code>curl localhost:$NODE_PORT</code></td><td>Mac 連不到 kind Node 的 NodePort，<code>Connection refused</code></td><td>進 Node 內測，或用 port-forward；想讓 Mac 直接連，建叢集時加 <code>extraPortMappings</code>（§11 有實測）</td></tr>
+<tr><td><code>curl localhost:$NODE_PORT</code></td><td>Mac 連不到 kind Node 的 NodePort，<code>Connection refused</code></td><td>進 Node 內測，或用 port-forward；想讓 Mac 直接連，建叢集時加 <code>extraPortMappings</code>（見 §11）</td></tr>
 <tr><td><code>kubectl get endpoints …</code></td><td>新版會多印一行 <code>Warning: v1 Endpoints is deprecated in v1.33+</code>，仍可用</td><td>改用 <code>kubectl get endpointslices</code></td></tr>
 <tr><td><code>kubectl create service nodeport … --node-port=30010</code></td><td>建出的 Service 的 selector 是 <code>app=&lt;service名&gt;</code>，選不到你的 Pod（Endpoints 是 <code>&lt;none&gt;</code>）</td><td>先 <code>--dry-run=client -o yaml</code> 產生 YAML，改 selector 再 apply</td></tr>
 <tr><td>Headless 範例註解「clusterIP 為 Node」</td><td>錯字，應為 <code>None</code></td><td><code>clusterIP: None</code></td></tr>

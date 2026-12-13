@@ -230,7 +230,7 @@ kubectl create service clusterip my-svc --tcp 80:80
 kubectl get svc my-svc</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl expose deploy nginx --port 80 --target-port 80 --name nginx-svc --type ClusterIP</code><span>替<b>已存在的</b> Deployment 建 Service。<code>--port</code> Service 的 port、<code>--target-port</code> Pod 的 port（不寫預設跟 <code>--port</code> 一樣）、<code>--type</code> 不寫預設 <code>ClusterIP</code>、<code>--name</code> 不寫預設跟物件同名。<span class="see"><code>service/nginx-svc exposed</code></span></span></div>
-  <div class="row"><code>kubectl create service clusterip my-svc --tcp 80:80</code><span>憑空建一個 Service（<code>--tcp port:targetPort</code>）。<b>selector 是 <code>app=my-svc</code>，不會自動指到你的 Pod</b>，上一篇（Namespace 與 Service）有實測。<span class="see"><code>service/my-svc created</code></span></span></div>
+  <div class="row"><code>kubectl create service clusterip my-svc --tcp 80:80</code><span>憑空建一個 Service（<code>--tcp port:targetPort</code>）。<b>selector 是 <code>app=my-svc</code>，不會自動指到你的 Pod</b>。<span class="see"><code>service/my-svc created</code></span></span></div>
   <div class="row"><code>kubectl get svc …</code><span>看結果。<span class="see">PORT(S) 欄是 <code>80/TCP</code></span></span></div>
 </div>
 <p><code>logs</code> 也能指到 Service：</p>

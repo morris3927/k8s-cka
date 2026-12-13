@@ -394,7 +394,7 @@ kubectl exec web-0 -- cat /usr/share/nginx/html/data.txt</pre></div>
   <div class="row"><code>kubectl get pod web-0 -o jsonpath='{.status.podIP}…'</code><span>取出 Pod 現在的 IP。<span class="see">例如 <code>10.244.0.65</code></span></span></div>
   <div class="row"><code>kubectl delete pod web-0</code><span>刪掉 <code>web-0</code>，StatefulSet 會補一個。</span></div>
   <div class="row"><code>kubectl wait --for=condition=Ready pod/web-0 …</code><span>等新的 <code>web-0</code> 好。</span></div>
-  <div class="row"><code>kubectl get pod web-0 -o jsonpath=…</code><span>再取一次 IP。<span class="see"><b>IP 變了</b>（我得到 <code>10.244.0.70</code>），<b>名字還是 <code>web-0</code></b></span></span></div>
+  <div class="row"><code>kubectl get pod web-0 -o jsonpath=…</code><span>再取一次 IP。<span class="see"><b>IP 變了</b>（例如 <code>10.244.0.70</code>），<b>名字還是 <code>web-0</code></b></span></span></div>
   <div class="row"><code>kubectl exec web-0 -- cat …/data.txt</code><span>讀剛剛寫的檔案。<span class="see"><b><code>hello-from-web-0</code></b>，資料還在</span></span></div>
 </div>
 <p>IP 變、名字沒變、資料還在，這就是 StatefulSet 對資料庫的價值。</p>
@@ -555,11 +555,11 @@ kubectl rollout status deploy/surge --timeout=120s</pre></div>
   <div class="row"><code>kubectl apply -f surge.yaml</code><span>建立並等好。<span class="see"><code>successfully rolled out</code></span></span></div>
 </div>
 <div class="cmd"><button type="button">複製</button><pre><span class="cap">terminal</span>kubectl set image deploy/surge nginx=nginx:1.16
-for i in $(seq 1 18); do kubectl get pods -l app=surge --no-headers -o custom-columns=D:.metadata.deletionTimestamp,R:.status.containerStatuses[0].ready | awk -v t=$i '{n++; if($1!="&lt;none&gt;")term++; else if($2=="true")r++; else nr++} END{printf "t=%d 總數=%d (Terminating=%d, Ready=%d, 未Ready=%d)\n", t, n, term, r, nr}'; sleep 1; done</pre></div>
+for i in $(seq 1 18); do kubectl get pods -l app=surge --no-headers -o 'custom-columns=D:.metadata.deletionTimestamp,R:.status.containerStatuses[0].ready' | awk -v t=$i '{n++; if($1!="&lt;none&gt;")term++; else if($2=="true")r++; else nr++} END{printf "t=%d 總數=%d (Terminating=%d, Ready=%d, 未Ready=%d)\n", t, n, term, r, nr}'; sleep 1; done</pre></div>
 <div class="explain">
   <div class="row"><code>kubectl set image deploy/surge nginx=nginx:1.16</code><span>觸發更新。</span></div>
   <div class="row"><code>for i in $(seq 1 18); do … done</code><span>重複 18 次（<code>seq 1 18</code> 產生 1 到 18），每次統計一次 Pod 的狀態。</span></div>
-  <div class="row"><code>-o custom-columns=D:…deletionTimestamp,R:…ready</code><span>自訂輸出：只印出「是否正在被刪除」與「是否 Ready」兩欄。</span></div>
+  <div class="row"><code>-o custom-columns=D:…deletionTimestamp,R:…ready</code><span>自訂輸出：只印出「是否正在被刪除」與「是否 Ready」兩欄。整段要加單引號：zsh 會把 <code>[0]</code> 當檔名萬用字元，沒加引號會報 <code>no matches found</code>。</span></div>
   <div class="row"><code>awk '… END{printf …}'</code><span>統計：總共幾個、Terminating 幾個、Ready 幾個、未 Ready 幾個。（長指令，貼上就好，不必看懂 awk。）</span></div>
 </div>
 <p>合併相同狀態後的變化：</p>
@@ -625,7 +625,7 @@ kubectl rollout status deploy/nginx --timeout=120s
 kubectl get deploy nginx -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
 kubectl rollout history deploy nginx</pre></div>
 <div class="explain">
-  <div class="row"><code>kubectl rollout undo deployment/nginx</code><span>退回<b>上一個</b> revision。<span class="see"><code>deployment.apps/nginx rolled back</code>。<b>我還看到一行 <code>Warning: resource deployments/nginx was previously managed with 'kubectl apply'. Rolling back will not update the kubectl.kubernetes.io/last-applied-configuration annotation…</code></b></span></span></div>
+  <div class="row"><code>kubectl rollout undo deployment/nginx</code><span>退回<b>上一個</b> revision。<span class="see"><code>deployment.apps/nginx rolled back</code>。<b>也會印一行 <code>Warning: resource deployments/nginx was previously managed with 'kubectl apply'. Rolling back will not update the kubectl.kubernetes.io/last-applied-configuration annotation…</code></b></span></span></div>
   <div class="row"><code>kubectl rollout status …</code><span>等完成。</span></div>
   <div class="row"><code>kubectl get deploy nginx -o jsonpath='{.spec.template.spec.containers[0].image}…'</code><span>取出現在的 image。<span class="see"><code>nginx</code>（回到了上一版）</span></span></div>
   <div class="row"><code>kubectl rollout history deploy nginx</code><span>再看歷史。<span class="see">被退回的那筆 revision 被「搬」到最新編號</span></span></div>
@@ -729,7 +729,7 @@ cat pull-demo-snippet.yaml</pre></div>
 <tr><td><code>--dry-run</code></td><td>新版會印警告 deprecated</td><td>寫成 <code>--dry-run=client</code></td></tr>
 <tr><td>官方 StatefulSet 範例 image <code>registry.k8s.io/nginx-slim:0.21</code></td><td>在 Apple Silicon 的 kind 上 Pod 變 <code>Error</code></td><td>本頁改用 <code>nginx</code></td></tr>
 <tr><td><code>kubectl set image deployment nginx-deploy nginx=nginx:1.14.2</code> 的 selector 是 <code>app: nginx</code>，之後 describe 卻是 <code>app=nginx-deploy</code></td><td>原文前後的 label 不一致（原文自己的筆誤）</td><td>以你自己建的 Deployment 實際輸出為準</td></tr>
-<tr><td>Rollout history 的 <code>nginx:l.17</code></td><td>字母 <code>l</code> 而不是數字 <code>1</code>，是原文的筆誤，但剛好示範了卡住的 rollout</td><td>實測結果見 §09</td></tr>
+<tr><td>Rollout history 的 <code>nginx:l.17</code></td><td>字母 <code>l</code> 而不是數字 <code>1</code>，是原文的筆誤，但剛好示範了卡住的 rollout</td><td>結果見 §09</td></tr>
 <tr><td><code>kubectl rollout undo</code> 後沒有警告</td><td>用 <code>apply</code> 建的 Deployment，新版 <code>undo</code> 會印 <code>last-applied-configuration</code> 警告</td><td>知道意思即可，不影響結果</td></tr>
 <tr><td><code>REVISION 2</code> 的說明</td><td>回到舊版時 K8s 把舊的 revision「搬」到最新編號，不是新增</td><td>看 <code>rollout history</code> 時留意編號會跳</td></tr>
 </table></div>
